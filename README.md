@@ -1,6 +1,6 @@
-# task management
+# ClickUp Task Management Clone with Vue3, Primevue, VueUse and Clickup API
 
-This template should help get you started developing with Vue 3 in Vite.
+[Live version](https://vukicach.github.io/task-management/) <--- Try application here.
 
 ## Recommended IDE Setup
 
@@ -35,6 +35,8 @@ npm run build
 You can edit any task in list by simply clicking to a desired cell you want to change.
 
 <img width="1456" height="772" alt="image" src="https://github.com/user-attachments/assets/a9883d71-36fd-480c-bc1d-9721c09434bc" />
+
+If you want to save the changes, just click away from the cell!
 
 2. Board
 
