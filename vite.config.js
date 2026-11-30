@@ -8,8 +8,14 @@ import AutoImport from 'unplugin-auto-import/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/',
   server:{
+    host: 'frontend.my-project.test',
     port: 3000,
+    headers: {
+      'Content-Security-Policy': "frame-ancestors 'self';",
+      'x-content-type-options' : 'nosniff'
+    }
   },
   plugins: [
     vue({

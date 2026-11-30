@@ -1,5 +1,5 @@
 <script setup>
-import axios from '@/axios'
+import { axiosTest } from '@/axios'
 import { useFormsStore } from '@/stores/formsStore';
 import { useSpaceStore } from '@/stores/spaceStore';
 import Select from 'primevue/select';
@@ -20,16 +20,16 @@ const createList = async (e) => {
     e.preventDefault()
 
     if(!formsStore.folder){
-        await axios
-        .post(`space/${formsStore.space.id}/list`, {name: listName.value})
-        .then((res) => {
-            spaceStore.addListToSpace(res.data)
-        })
+        await axiosTest
+            .post(`private/space/${formsStore.space.id}/list`, {name: listName.value})
+            .then((res) => {
+                spaceStore.addListToSpace(res.data.list)
+            })
     }else{
-        await axios
-        .post(`folder/${selectedFolderId.value}/list`, {name: listName.value})
+        await axiosTest
+        .post(`private/folder/${selectedFolderId.value}/list`, {name: listName.value})
         .then((res) => {
-            spaceStore.addListToFolder(res.data)
+            spaceStore.addListToFolder(res.data.list)
         })
     }
 

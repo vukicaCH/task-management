@@ -2,11 +2,12 @@ export const useFormsStore = defineStore('FormsStore',{
     state: ()=> ({
         currentForm: null,
         formVisible: false,
+        workspace: null,
         space: null,
         folder: null,
         list: null,
         task: {},
-        tag:{}
+        tag:{},
     }),
 
     actions:{
@@ -21,6 +22,10 @@ export const useFormsStore = defineStore('FormsStore',{
             }
         },
 
+        setFormWorkspace(workspace){
+            this.workspace = workspace;
+        },
+
         setFormSpace(space){
             this.space = space;
         },
@@ -31,6 +36,10 @@ export const useFormsStore = defineStore('FormsStore',{
 
         setFormList(list){
             this.list = list;
-        }
+        },
+
+        setFormTask(task){
+            this.task = task;
+        },
     }
 }) 

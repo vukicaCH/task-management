@@ -7,6 +7,7 @@ import { useTasksStore } from '@/stores/tasksStore';
 import { InputText } from 'primevue';
 import SubTasksCreateForm from './SubTasksCreateForm.vue';
 import BoardTaskDatePicker from './BoardTaskDatePicker.vue';
+import TaskTableAssignees from '../List/TaskTablePartials/TaskTableAssignees.vue';
 
 const {task} = defineProps({
     task:{
@@ -96,10 +97,14 @@ const optimisticallyChangeDates = (dates) => {
         </div>
 
         <div class="p-2">
+            <TaskTableAssignees :task="task" />
+        </div>
+
+        <div class="p-2">
             <BoardTaskDatePicker @dates-changed="(dates) => optimisticallyChangeDates(dates)" :task="taskData" />
         </div>
 
-        <div v-if="taskData.subtasks_count" class="p-0.5">
+        <div v-if="taskData.subtasks.length" class="p-0.5">
             <button @click="toggleOpen" class="cursor-pointer w-full rounded-md hover:bg-gray-600 text-xs flex gap-1 items-center p-1">
                 <play-icon ref="toggler" class="w-3 h-3 transition" :class="{'rotate-90': open}" />
                 <span>Subtasks: {{ taskData.subtasks_count ?? taskData.subtasks.length }}</span>

@@ -29,6 +29,9 @@
 
   --color-heading: var(--vt-c-text-dark-1);
   --color-text: var(--vt-c-text-dark-2);
+
+  --p-datepicker-date-width: 30px !important;
+  --p-datepicker-date-height: 30px !important;
 }
 
 *,

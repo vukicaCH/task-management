@@ -1,71 +1,88 @@
 <script setup>
-import { useTasksStore } from '@/stores/tasksStore';
-import { CalendarIcon} from '@heroicons/vue/24/outline';
-import dayjs from 'dayjs';
-import { Popover } from 'primevue';
-import { DatePicker } from 'primevue';
-import BoardTaskDatesForDatePicker from './BoardTaskDatesForDatePicker.vue';
-import { Button } from 'primevue';
+import { useTasksStore } from '@/stores/tasksStore'
+import { CalendarIcon } from '@heroicons/vue/24/outline'
+import dayjs from 'dayjs'
+import { Popover, DatePicker, Button } from 'primevue'
+import BoardTaskDatesForDatePicker from './BoardTaskDatesForDatePicker.vue'
+import { showError } from '@/error.js'
 
 const props = defineProps({
-    task: {
-        type: Object,
-        required: true,
-    }
+    task: { type: Object, required: true }
 })
 
 const emit = defineEmits(['dates-changed'])
 
 const tasksStore = useTasksStore()
 
-const op = ref();
+const op = ref()
+const saving = ref(false)
+
+// null-safe: prazan datum je null, a ne 1970
+const toDate = (v) => (v ? dayjs(v).toDate() : null)
+const toYmd = (v) => (v ? dayjs(v).format('YYYY-MM-DD') : null)
+
+const startDate = ref(toDate(props.task.start_date))
+const dueDate = ref(toDate(props.task.due_date))
+
+const startChanged = computed(() => toYmd(startDate.value) !== toYmd(props.task.start_date))
+const dueChanged = computed(() => toYmd(dueDate.value) !== toYmd(props.task.due_date))
+const canEdit = computed(() => startChanged.value || dueChanged.value)
+
+const rangeError = computed(() => {
+    const start = toYmd(startDate.value)
+    const due = toYmd(dueDate.value)
+
+    return start && due && start > due;
+})
+
+watch(()=> rangeError.value, (newVal)=> {
+    if(newVal){
+        showError('Start date can\'t be after due date');
+    }
+})
 
 const toggle = (event) => {
-    op.value.toggle(event);
+    // svako otvaranje popover-a kreće od aktuelnih vrednosti taska
+    if (!op.value.visible) {
+        startDate.value = toDate(props.task.start_date)
+        dueDate.value = toDate(props.task.due_date)
+    }
+    op.value.toggle(event)
 }
 
-const startDate = ref();
-const dueDate = ref();
+const setDates = async () => {
+    if (!canEdit.value || rangeError.value || saving.value) {
+        if (!canEdit.value) op.value.hide()
+        return
+    }
 
-const canEdit = ref(false);
+    saving.value = true
 
-watch([startDate, dueDate], () => {
+    try {
+        await tasksStore.editTask(props.task, {
+            start_date: toYmd(startDate.value),
+            due_date: toYmd(dueDate.value)
+        })
 
-    const startDateChanged = getFormattedDate(startDate.value) !== getFormattedDate(props.task.start_date);
-    const dueDateChanged = getFormattedDate(dueDate.value) !== getFormattedDate(props.task.due_date);
+        emit('dates-changed', {
+            start_date: toYmd(startDate.value),
+            due_date: toYmd(dueDate.value)
+        })
 
-    canEdit.value = startDateChanged || dueDateChanged
-
-    console.log(canEdit.value)
-})
-
-const setDates = () => {
-    op.value.hide()
-
-    if(!canEdit.value) return
-
-    emit('dates-changed', {start_date: startDate.value, due_date: dueDate.value})
-
-    const start_date = dayjs(Number(startDate.value)).valueOf()
-    const due_date = dayjs(Number(dueDate.value)).valueOf()
-
-    tasksStore.editTask(props.task, {start_date, due_date})
+        op.value.hide()
+    } catch (e) {
+        //
+    } finally {
+        saving.value = false
+    }
 }
-
-onMounted(() => {
-    startDate.value = props.task.start_date ? new Date(Number(props.task.start_date)) : null;
-    dueDate.value = props.task.due_date ? new Date(Number(props.task.due_date)) : null;
-})
-
-const getFormattedDate = (date) => dayjs(Number(date)).format('DD/MM/YYYY')
 
 const toolTipText = computed(() => {
-    if(!props.task.start_date && props.task.due_date) return 'Due Date'
-    else if(props.task.start_date && !props.task.due_date) return 'Start Date'
-    else if(props.task.start_date && props.task.due_date) return 'Dates'
-    else if(!props.task.start_date && !props.task.due_date) return 'Due Date'
+    const { start_date, due_date } = props.task
+    if (start_date && due_date) return 'Dates'
+    if (start_date) return 'Start Date'
+    return 'Due Date'
 })
-
 </script>
 
 <template>
@@ -84,12 +101,9 @@ const toolTipText = computed(() => {
                     v-model="startDate"
                     dateFormat="dd/mm/yy"
                     placeholder="Select Start Date..."
+                    :max-date="dueDate ?? undefined"
                     show-button-bar
-                    :pt="{
-                        root(obj){
-                            obj.state.d_value = startDate ? startDate : null
-                        }
-                    }"
+                    :invalid="rangeError"
                 />
             </div>
             <div class="flex flex-col gap-0.5">
@@ -99,15 +113,11 @@ const toolTipText = computed(() => {
                     dateFormat="dd/mm/yy"
                     placeholder="Select Due Date..."
                     show-button-bar
-                    :pt="{
-                        root(obj){
-                            obj.state.d_value = dueDate ? dueDate : null
-                        }
-                    }"    
+                    :invalid="rangeError"
                 />
             </div>
 
-            <Button @click="setDates">Save</Button>
+            <Button :disabled="!canEdit || rangeError" :loading="saving" @click="setDates">Save</Button>
         </div>
     </Popover>
 </template>

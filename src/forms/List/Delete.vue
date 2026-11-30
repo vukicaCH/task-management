@@ -1,5 +1,5 @@
 <script setup>
-import axios from '@/axios'
+import { axiosTest } from '@/axios'
 import { useFormsStore } from '@/stores/formsStore'
 import { useSpaceStore } from '@/stores/spaceStore'
 
@@ -9,10 +9,10 @@ const formsStore = useFormsStore()
 const deleteList = (e) => {
     e.preventDefault()
 
-    axios
-        .delete(`list/${formsStore.list.id}`)
+    axiosTest
+        .delete(`private/list/${formsStore.list.id}`)
         .then(()=> {
-            if(!formsStore.list.folder.hidden){
+            if(formsStore.list.folder){
                 spaceStore.removeListFromFolder(formsStore.list)
             }else{
                 spaceStore.removeListFromSpace(formsStore.list)

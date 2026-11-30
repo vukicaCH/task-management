@@ -5,11 +5,7 @@ import { useSpaceStore } from '@/stores/spaceStore';
 import { useFormsStore } from '@/stores/formsStore';
 
 const spaceStore = useSpaceStore();
-const formsStore = useFormsStore()
-
-onMounted(() => {
-    spaceStore.hydrateSpaces()
-})
+const formsStore = useFormsStore();
 </script>
 
 <template>

@@ -22,14 +22,11 @@ const view = computed(() => viewsStore.views.list[list.id])
 const isList = computed(() => spaceStore.currentType === 'list');
 
 const onCollapse = async (collapsed, listId) => {
-
-    if(!view.value) await viewsStore.setView('list', listId);
-
-    if(!collapsed && !(listId in tasksStore.tasks.list)) tasksStore.hydrateTasks(view.value)
+    if(!collapsed && !(listId in tasksStore.tasks.list)) tasksStore.hydrateTasks(list.id)
 }
 
 watchEffect(() => {
-    if(isList.value && !(list.id in tasksStore.tasks.list) && view.value) tasksStore.hydrateTasks(view.value)
+    if(isList.value && !(list.id in tasksStore.tasks.list)) tasksStore.hydrateTasks(list.id)
 })
 </script>
 
@@ -40,10 +37,11 @@ watchEffect(() => {
         toggleable
         :collapsed="!isList"
         @update:collapsed="(collapsed) => onCollapse(collapsed, list.id)"
+        class="min-w-0 max-w-full"
     >
         <template #header>
             <div class="flex flex-col">
-                <span class="text-xs text-gray-400 flex gap-1 !font-medium" v-if="!list.folder.hidden"><FolderIcon class="w-4"/> {{ list.folder.name }}</span>
+                <span class="text-xs text-gray-400 flex gap-1 !font-medium" v-if="list.folder"><FolderIcon class="w-4"/> {{ list.folder.name }}</span>
                 <span class="!font-medium">{{ list.name }}</span>
             </div>
         </template>
@@ -51,6 +49,8 @@ watchEffect(() => {
             <ChevronLeftIcon v-if="collapsed" class="w-5 h-5" />
             <ChevronDownIcon v-else class="w-5 h-5" />
         </template>
-        <TaskTable :list-id="list.id" />
+        <div class="w-0 min-w-full rounded-md overflow-hidden">
+            <TaskTable :list-id="list.id" />
+        </div>
     </Panel>
 </template>

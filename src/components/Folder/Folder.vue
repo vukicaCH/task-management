@@ -17,7 +17,7 @@ const spaceStore = useSpaceStore()
 const open = ref(false);
 const hovered = ref(false);
 
-const lists = computed(() => spaceStore.lists.folder[folder.id])
+const lists = computed(() => spaceStore.lists.folder[folder.id] ?? []);
 
 const toggleFolderOpen = () => open.value = !open.value
 
@@ -25,6 +25,10 @@ const setCurrentFolder = () => {
     open.value = true
     spaceStore.setCurrentFolder(folder, true)
 }
+
+watch(() => open.value, ()=> {
+    if(!Object.keys(spaceStore.lists.folder).includes(String(folder.id))) spaceStore.hydrateFolderLists(folder.id)
+})
 </script>
 
 <template>

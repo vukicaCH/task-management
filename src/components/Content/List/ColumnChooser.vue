@@ -8,26 +8,18 @@ import { useSpaceStore } from '@/stores/spaceStore';
 const spaceStore = useSpaceStore();
 const tasksStore = useTasksStore()
 
-const columns = computed(() => {
-
-    const cols = [
-        'archived',
-        'date_closed',
-        'date_created',
-        'date_done',
-        'date_updated',
-        'priority',
-        'start_date',
-        'status'
-    ];
-
-    const space = spaceStore.currentSpace;
-
-    if(space.features?.tags?.enabled) cols.push('tags');
-    if(space.features.due_dates.enabled) cols.push('due_date');
-
-    return cols
-})
+const cols = [
+    'archived',
+    'due_date',
+    'date_closed',
+    'date_created',
+    'date_done',
+    'date_updated',
+    'priority',
+    'start_date',
+    'status',
+    'linked'
+];
 
 const getColName = (col) => {
     return col.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -52,7 +44,7 @@ const visible = ref(false)
 
     <Dialog v-model:visible="visible" modal header="Columns">
         <div class="!space-y-3">
-            <div v-for="col in columns" class="flex justify-between w-[300px]">
+            <div v-for="col in cols" class="flex justify-between w-[300px]">
                 <span>{{ getColName(col) }}</span>
                 <ToggleSwitch :default-value="tasksStore.columns.includes(col)" @value-change="(e) => toggleColumn(e, col)"/>
             </div>

@@ -10,7 +10,7 @@ import TaskTableNode from './TaskTablePartials/TaskTableNode.vue';
 
 const props = defineProps({
     listId:{
-        type: String,
+        type: Number,
         required: true
     },
 })
@@ -20,7 +20,9 @@ const formsStore = useFormsStore();
 
 const isNewTasksFormOpen = ref(false)
 
-const toggleNewTaskForm = () => isNewTasksFormOpen.value = !isNewTasksFormOpen.value
+const toggleNewTaskForm = () => {
+    isNewTasksFormOpen.value = !isNewTasksFormOpen.value
+}
 
 const tasks = computed(() => {
     if(props.listId in tasksStore.tasks.list){
@@ -33,7 +35,7 @@ const tasks = computed(() => {
         return treeTasks;
     }
 
-    return []
+    return [];
 })
 
 function buildTaskTree(tasks) {
@@ -53,7 +55,7 @@ function buildTaskTree(tasks) {
             key: task.id,
             label: task.name,
             data: {...task},
-            children : [...children,  {top_level_parent: task.id, list_id: task.list.id}]
+            children : [...children,  {parent_id: task.id, list_id: task.list.id}]
         }
     });
 }
@@ -76,12 +78,18 @@ provide('openForm', openForm);
     <TreeTable
         :value="tasks"
         :loading="!loaded"
+        scrollable
+        table-style="table-layout:fixed;"
+        header-style="text-align:right"
+        class="task-table"
     >
         <template #header>
             <Button
                 severity="secondary"
                 outlined
                 @click="toggleNewTaskForm"
+                size="small"
+                class="!text-xs"
             >
                 + Add Task
             </Button>
@@ -90,23 +98,45 @@ provide('openForm', openForm);
             field="name"
             header="Name"
             expander
+            frozen
+            style="width:200px;"
         >
             <template #body="{node}">
-                <TaskTableNameEditor v-if="node.data" :task="node.data" />
-                <TaskTableAddTaskForm
-                    v-else
-                    :top_level_parent="node?.top_level_parent"
-                    :list_id="node.list_id"
-                    @close="toggleNewTaskForm"
-                />
+                    <TaskTableNameEditor v-if="node.data" :task="node.data" />
+                    <TaskTableAddTaskForm
+                        v-else
+                        :parent_id="node?.parent_id"
+                        :list_id="node.list_id"
+                        @close="toggleNewTaskForm"
+                    />
             </template>
         </Column>
-        <Column v-for="col in tasksStore.columns" :field="col" :header="getColHeader(col)">
+        <Column
+            v-for="col in tasksStore.columns"
+            :field="col"
+            :header="getColHeader(col)"
+            :pt="{
+                columnHeaderContent: {
+                    class: 'justify-center',
+                },
+            }"
+            style="width:150px;"
+        >
             <template #body="{node}">
-                <div v-if="node.data">
+                <div v-if="node.data" class="flex justify-center w-full h-full">
                     <TaskTableNode :column="col" :task="node.data" />
                 </div>
             </template>
         </Column>
     </TreeTable>
 </template>
+
+<style scoped>
+:deep(.p-treetable-frozen-column) {
+    z-index: 10;
+}
+
+.task-table :deep(.p-treetable-tbody > tr > td.p-treetable-frozen-column) {
+    background: var(--p-treetable-row-background);
+}
+</style>

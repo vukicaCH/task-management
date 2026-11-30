@@ -30,6 +30,10 @@ const items = ref([
             {
                 label: 'Delete',
                 command: () => setForm('DeleteList')
+            },
+            {
+                label: 'Move',
+                command: () => setForm('MoveList')
             }
         ]
     }

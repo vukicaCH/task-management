@@ -1,5 +1,5 @@
 <script setup>
-import axios from '@/axios'
+import {axiosTest} from '@/axios'
 import { useFormsStore } from '@/stores/formsStore'
 import { useSpaceStore } from '@/stores/spaceStore'
 import { InputText } from 'primevue';
@@ -12,12 +12,12 @@ const listName = ref(formsStore.list.name)
 const editList = (e) => {
     e.preventDefault()
 
-    axios
-        .put(`list/${formsStore.list.id}`, {name: listName.value})
+    axiosTest
+        .put(`private/list/${formsStore.list.id}`, {name: listName.value})
         .then(async (res) => {
-            const {space, folder} = res.data;
+            const {space, folder} = res.data.list;
 
-            if(folder.hidden){
+            if(!folder){
                 return spaceStore.hydrateLists(space.id)
             }else{
                 return spaceStore.hydrateFolderLists(folder.id)

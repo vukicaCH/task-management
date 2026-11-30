@@ -57,11 +57,16 @@ watch(archived, () => canEditTask.value = archived.value != taskRef.value.archiv
             :options="options"
             option-label="label"
             option-value="value"
-            :pt="{option: 'ignore'}"
+            :pt="{
+                label: { class: '!py-1 !px-1.5 !text-xs' },
+                dropdown: { class: '!w-6' },
+                option: { class: 'ignore !py-1 !px- !text-xs' },
+                dropdownIcon: { class: '!w-3 !h-3' },
+            }"
         />
     </div>
     <div v-else>
-        <div @click="toggleEditMode" class="cursor-pointer">
+        <div @click="toggleEditMode" class="cursor-pointer text-xs !font-medium hover:text-gray-500">
             {{ archived ? 'Yes' : 'No' }}
         </div>
     </div>

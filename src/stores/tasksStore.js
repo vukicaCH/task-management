@@ -1,95 +1,400 @@
-import axios from "@/axios";
-import _ from "lodash";
-import { useViewsStore } from "./viewsStore";
+import axios, { axiosTest } from "@/axios";
+import { useSpaceStore } from "./spaceStore";
+import { useWorkspaceStore } from "./workspaceStore";
+import { useFormsStore } from "./formsStore";
 
-export const useTasksStore = defineStore('TasksStore',{
-    state: ()=> ({
-        loading: false,
-        listId: null,
-        columns: ['status', 'due_date', 'date_created', 'priority'],
-        readOnlyFields: ['date_done','date_updated','date_closed','date_created','creator'],
-        allTasks:[],
-        tasks:{
-            space: {},
-            folder: {},
-            list: {},
-            team: []
-        },
-        listEditMode: false
-    }),
+export const useTasksStore = defineStore('TasksStore', () => {
+    const spaceStore = useSpaceStore();
+    const loading = ref(false)
+    const listId = ref(null)
+    const listEditMode = ref(false)
+    const allTasks = ref([])
 
-    actions:{
-        hydrateTasks(view){
-            this.loading = true;
-            const {parent, id} = view
+    const columns = ref(['status', 'assignees', 'dependencies', 'linked', 'due_date', 'date_created', 'priority'])
+    const readOnlyFields = ref(['date_done', 'date_updated', 'date_closed', 'date_created', 'creator'])
 
-            const parentType = parent.type === 4 ? 'space' : parent.type === 5 ? 'folder' : 'list';
-            const parentTypeId = parent.id;
+    const tasks = reactive({
+        space: {},
+        folder: {},
+        list: {},
+        team: [],
+    })
 
-            if(parentType === 'list') this.listId = parent.id
+    const tasksToUpdate = ref([]);
+    const updateTimeout = ref(null);
 
-            axios
-                .get(`view/${id}/task`)
-                .then(res => this.tasks[parentType][parentTypeId] = res.data.tasks)
-                .finally(() => this.loading = false)
-        },
+    const relationships = reactive({})
 
-        async createTask(listId, taskData, taskParentId = null){
-            return axios
-                .post(`list/${listId}/task`, {...taskData, parent: taskParentId})
-                .then(res => {
-                    const viewsStore = useViewsStore()
+    const workspaceStore = useWorkspaceStore();
+    const formsStore = useFormsStore();
 
-                    const {list, folder, space} = res.data;
-
-                    if(list.id in this.tasks.list){
-                        const view = viewsStore.views.list[list.id];
-
-                        this.hydrateTasks(view)
-                    }
-
-                    if(folder.id in this.tasks.folder){
-                        const view = viewsStore.views.folder[folder.id];
-
-                        this.hydrateTasks(view)
-                    }
-
-                    if(space.id in this.tasks.space){
-                        const view = viewsStore.views.space[space.id];
-
-                        this.hydrateTasks(view)
-                    }
+    const hydrateTasks = async (listID) => {
 
 
-                })
-        },
+        //tasks.list[list.id] = [];
+        // if (!view) return
 
-        getAllTasks(){
-            axios.get(`/team/90151303803/task?include_closed=true&subtasks=true`).then(res => {
-                this.tasks.team = res.data.tasks
-            })
-        },
+        // loading.value = true
 
-        editTask(task, payload){
+        // const { parent, id } = view
 
-            this.loading = true;
+        // const parentType = parent.type === 4 ? 'space' : parent.type === 5 ? 'folder' : 'list'
+        // const parentTypeId = parent.id
 
-            console.log(task)
+        // if (parentType === 'list') listId.value = parent.id
 
-            axios
-                .put(`/task/${task.id}`, payload)
-                .finally(()=> {
-                    this.loading = false;
-                    this.listId = null;
-                })
-        },
-
-        attachTag(taskId, tag){
-            axios.post(`task/${taskId}/tag/${tag.name}`)
-        },
-
-        removeTag(taskId, tag){
-            axios.delete(`task/${taskId}/tag/${tag.name}`)
+        try {
+            const res = await axiosTest.get(`private/list/${listID}/task`)
+            tasks.list[listID] = res.data.tasks
+        } finally {
+            loading.value = false
         }
+    }
+
+    const reloadTasksFromCache = (listId) => {
+        tasks.list[listId] = [...tasks.list[listId]];
+    }
+
+    const createTask = async (listId, taskData, taskParentId = null) => {
+        
+        const res = await axiosTest.post(`private/list/${listId}/task`, { ...taskData, parent_id: taskParentId })
+
+        // const viewsStore = useViewsStore()
+        const { list, folder, space } = res.data.task
+
+        const jobs = []
+
+        if (list.id in tasks.list) jobs.push(hydrateTasks(list.id))
+        // if (folder.id in tasks.folder) jobs.push(hydrateTasks(viewsStore.views.folder[folder.id]))
+        // if (space.id in tasks.space) jobs.push(hydrateTasks(viewsStore.views.space[space.id]))
+
+        await Promise.all(jobs)
+    }
+
+    const getAllTasks = async () => {
+        const res = await axios.get(`/team/90151303803/task?include_closed=true&subtasks=true`)
+        tasks.team = res.data.tasks
+    }
+
+    const setTasksUpdater = (updatedTask) => {
+        const editedTask = updatedTask;
+
+        if(editedTask.parent){
+            editedTask = tasks[spaceStore.currentType][spaceStore.currentTypeId].find(task => task.id === editedTask.parent)
+        }
+
+        tasksToUpdate.value.push(editedTask);
+
+        if(updateTimeout.value) clearTimeout(updateTimeout.value)
+
+        updateTimeout.value = setTimeout(() => {
+            const listsToUpdate = {
+                space: [],
+                folder: [],
+                list: []
+            };
+
+            tasksToUpdate.value.forEach(task => {
+
+                const {list, folder, space} = task;
+
+                if(list.id in tasks.list && !listsToUpdate.list.includes(list.id)) listsToUpdate.list.push(list.id);
+                if(folder.id in tasks.folder && !listsToUpdate.folder.includes(folder.id)) listsToUpdate.folder.push(folder.id);
+                if(space.id in tasks.space && !listsToUpdate.space.includes(space.id)) listsToUpdate.space.push(space.id);
+            })
+
+            let callbacks = []
+
+            Object.entries(listsToUpdate).forEach(([boardType, boardTypeIds]) => {
+                boardTypeIds.map(boardTypeId => {
+
+                    callbacks.push(() => hydrateTasks(boardTypeId))
+                })
+            })
+
+            Promise.all(callbacks.map(callback => callback()))
+        }, 1000)
+    }
+
+    const editTask = async (task, payload) => {
+        loading.value = true
+
+        return axiosTest
+            .put(`private/task/${task.id}`, payload)
+            .then(res => setTasksUpdater(res.data.task))
+            .catch(e => {
+                reloadTasksFromCache(task.list.id)
+            })
+            .finally(()=>{
+                loading.value = false
+                listId.value = null
+            })
+    }
+
+    const attachTag = (taskId, tag) => axios.post(`task/${taskId}/tag/${tag.name}`)
+
+    const removeTag = (taskId, tag) => axios.delete(`task/${taskId}/tag/${tag.name}`)
+
+    const getRelationships = async (taskId, force = false) => {
+        if (!force && taskId in relationships) return relationships[taskId]
+
+        const res = await axiosTest.get(`private/task/${taskId}/dependency`)
+
+        relationships[taskId] = {
+            dependencies: res.data.dependencies,
+            blocking: res.data.blocking ?? [],
+            linked: res.data.linked ?? []
+        }
+
+        return relationships[taskId]
+    }
+
+    // tanki omotači, pa postojeći pozivi (getDependencies) rade bez izmena
+    const getDependencies = async (taskId, force = false) =>
+        (await getRelationships(taskId, force)).dependencies
+
+    const getBlocking = async (taskId, force = false) =>
+        (await getRelationships(taskId, force)).blocking
+
+    // jedna veza menja keš DVA taska: onaj koji čeka i onaj koji blokira
+    const invalidateRelationships = (...taskIds) => {
+        taskIds.forEach((id) => delete relationships[id])
+    }
+
+    // taskId čeka dependsOnId
+    const addDependency = async (taskId, dependsOnId) => {
+        try {
+            return await axiosTest.post(`private/task/${taskId}/dependency`, { depends_on: dependsOnId })
+        } finally {
+            invalidateRelationships(taskId, dependsOnId)
+        }
+    }
+
+    const removeDependency = async (taskId, dependsOnId) => {
+        try {
+            return await axiosTest.delete(`private/task/${taskId}/dependency/${dependsOnId}`)
+        } finally {
+            invalidateRelationships(taskId, dependsOnId)
+        }
+    }
+
+    // taskId blokira blockedId, odnosno blockedId čeka taskId
+    const addBlocking = async (taskId, blockedId) => {
+        try {
+            return await axiosTest.post(`private/task/${taskId}/dependency`, { dependency_of: blockedId })
+        } finally {
+            invalidateRelationships(taskId, blockedId)
+        }
+    }
+
+    // u bazi je red (task_id = blockedId, depends_on_id = taskId), pa se ruta poziva sa zamenjenim ID-evima
+    const removeBlocking = async (taskId, blockedId) => {
+        try {
+            return await axiosTest.delete(`private/task/${blockedId}/dependency/${taskId}`)
+        } finally {
+            invalidateRelationships(taskId, blockedId)
+        }
+    }
+
+    // sažetak taska kakav dolazi i sa servera (index.php)
+    const depSummary = (t) => ({
+        id: t.id,
+        name: t.name,
+        archived: !!t.archived,
+        status: t.status ?? null,
+        list: t.list ? { id: t.list.id, name: t.list.name } : null
+    })
+
+    const pushUnique = (task, key, item) => {
+        if (!task) return
+        task[key] ??= []
+        if (!task[key].some((x) => x.id === item.id)) task[key].push(item)
+    }
+
+    const removeFrom = (task, key, id) => {
+        if (task?.[key]) task[key] = task[key].filter((x) => x.id !== id)
+    }
+
+    // Blocked By: taskId čeka other
+    const addBlockedBy = async (taskId, other) => {
+        return addDependency(taskId, other.id).then(() => {
+            const a = findTask(taskId)
+            const b = findTask(other.id)
+
+            pushUnique(a, 'dependencies', depSummary(other))
+            if (a) pushUnique(b, 'blocking', depSummary(a))
+        })
+    }
+
+    const removeBlockedBy = async (taskId, otherId) => {
+        return removeDependency(taskId, otherId).then(() => {
+            removeFrom(findTask(taskId), 'dependencies', otherId)
+            removeFrom(findTask(otherId), 'blocking', taskId)
+        })
+    }
+
+    // Blocks: other čeka taskId
+    const addBlocks = async (taskId, other) => {
+        await addBlocking(taskId, other.id)
+
+        const a = findTask(taskId)
+        const b = findTask(other.id)
+
+        pushUnique(a, 'blocking', depSummary(other))
+        if (a) pushUnique(b, 'dependencies', depSummary(a))
+    }
+
+    const removeBlocks = async (taskId, otherId) => {
+        await removeBlocking(taskId, otherId)
+
+        removeFrom(findTask(taskId), 'blocking', otherId)
+        removeFrom(findTask(otherId), 'dependencies', taskId)
+    }
+
+    const clearRelationships = () => {
+        Object.keys(relationships).forEach((key) => delete relationships[key])
+    }
+
+    const getLinked = async (taskId, force = false) =>
+        (await getRelationships(taskId, force)).linked
+
+    // taskId je povezan sa linkedId (veza nema smer)
+    const addLink = async (taskId, linkedId) => {
+        try {
+            return await axiosTest.post(`private/task/${taskId}/link`, { link_to: linkedId })
+        } finally {
+            invalidateRelationships(taskId, linkedId)
+        }
+    }
+
+    const removeLink = async (taskId, linkedId) => {
+        try {
+            return await axiosTest.delete(`private/task/${taskId}/link/${linkedId}`)
+        } finally {
+            invalidateRelationships(taskId, linkedId)
+        }
+    }
+
+    const linkSummary = (t) => ({
+        id: t.id,
+        name: t.name,
+        archived: !!t.archived,
+        list: t.list ? { id: t.list.id, name: t.list.name } : null
+    })
+
+    const linkTasks = async (taskId, other) => {
+        await addLink(taskId, other.id)
+
+        const a = findTask(taskId)
+        const b = findTask(other.id)
+
+        if (a) {
+            a.linked ??= []
+            if (!a.linked.some((l) => l.id === other.id)) a.linked.push(linkSummary(other))
+        }
+
+        if (a && b) {
+            b.linked ??= []
+            if (!b.linked.some((l) => l.id === a.id)) b.linked.push(linkSummary(a))
+        }
+    }
+
+    const unlinkTasks = async (taskId, otherId) => {
+        return removeLink(taskId, otherId).then(()=>{
+            const a = findTask(taskId)
+            const b = findTask(otherId)
+
+            if (a?.linked) a.linked = a.linked.filter((l) => l.id !== otherId)
+            if (b?.linked) b.linked = b.linked.filter((l) => l.id !== taskId)
+        })
+    }
+
+    // nađi task (ili subtask) po id-u u učitanim listama
+    const findTask = (taskId) => {
+        const walk = (list) => {
+            for (const t of list) {
+                if (t.id === taskId) return t
+                const found = walk(t.subtasks ?? [])
+                if (found) return found
+            }
+            return null
+        }
+
+        for (const list of Object.values(tasks.list)) {
+            const found = walk(list)
+            if (found) return found
+        }
+
+        return null
+    }
+
+    const addAssignee = async (taskId, assignee_id) => {
+        return axiosTest
+            .post(`private/task/${taskId}/assignee`, { assignee_id: assignee_id })
+            .then(() => toggleAssignee(taskId, assignee_id))
+    }
+
+    const removeAssignee = async (taskId, userId) => {
+        return axiosTest
+            .delete(`private/task/${taskId}/assignee/${userId}`)
+            .then(() => toggleAssignee(taskId, userId))
+    }
+
+    const toggleAssignee = (taskId, userId) => {
+        const task = findTask(taskId)
+
+        //console.log(userId);
+
+        if (!task.assignees.some((a) => a.id === userId)) {
+            const {id, username, email} = workspaceStore.currentWorkspace.members.find(m => m.id === userId);
+
+            task.assignees.push({id, username, email});
+        }else{
+            task.assignees = task.assignees.filter((a) => a.id !== userId)
+        }
+
+        if(formsStore.task.id === task.id){
+            formsStore.task = task;
+        }
+
+        //console.log(task.assignees);
+    }
+
+    return {
+        loading,
+        listId,
+        listEditMode,
+        allTasks,
+        columns,
+        readOnlyFields,
+        tasks,
+        relationships,
+        hydrateTasks,
+        createTask,
+        getAllTasks,
+        editTask,
+        attachTag,
+        removeTag,
+        getRelationships,
+        getDependencies,
+        getBlocking,
+        getLinked,
+        addDependency,
+        removeDependency,
+        addBlocking,
+        removeBlocking,
+        addBlockedBy,
+        removeBlockedBy,
+        addBlocks,
+        removeBlocks,
+        addLink,
+        removeLink,
+        linkTasks,
+        unlinkTasks,
+        clearRelationships,
+        addAssignee,
+        removeAssignee,
+        toggleAssignee,
+        findTask        
     }
 })

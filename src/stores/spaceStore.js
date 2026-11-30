@@ -1,247 +1,275 @@
-import axios from "@/axios";
+import axios, { axiosTest } from "@/axios";
 import { useViewsStore } from "./viewsStore";
+import { useWorkspaceStore } from "./workspaceStore";
 
-export const useSpaceStore = defineStore('SpaceStore',{
-    state: () => ({
-        spaces: [],
-        currentSpace: null,
-        currentFolder: null,
-        currentList: null,
-        currentType: null,
-        currentTypeId: null,
-        folders: {},
-        lists: {
-            space:{},
-            folder:{}
-        },
-        loading: false,
-        ready: false,
-        views:{
-            space: {}
-        },
-        tags:{},
-    }),
+export const useSpaceStore = defineStore('SpaceStore', () => {
+    const spaces = ref([])
+    const currentSpace = ref(null)
+    const currentFolder = ref(null)
+    const currentList = ref(null)
+    const currentType = ref(null)
+    const currentTypeId = ref(null)
+    const loading = ref(false)
+    const ready = ref(false)
 
-    actions: {
-        async hydrateSpaces(){
+    const folders = ref({})
+    const lists = ref({
+        space: {},
+        folder: {}
+    })
+    const views = reactive({
+        space: {}
+    })
+    const tags = reactive({})
 
-            this.loading = true;
+    const workspaceStore = useWorkspaceStore();
 
-            return axios
-                        .get('team/90151303803/space')
-                        .then(res => this.spaces = res.data.spaces)
-                        .then(() => {
-                            return Promise.allSettled(this.spaces.map( async space => await this.hydrateSpaceItems(space.id)))
-                        }).then(() => {
-                            this.setCurrentSpace(this.spaces[0].id);
-                            this.loading = false
-                            this.ready = true;
-                        })
-        },
+    // ---------- hydrate ----------
 
-        async hydrateFolders(spaceId){
-            return axios
-                    .get(`space/${spaceId}/folder`)
-                    .then(res => {
-                        this.folders[spaceId] = res.data.folders;
+    const hydrateFolders = async (spaceId) => {
+        const res = await axiosTest.get(`private/space/${spaceId}/folders`)
+        folders.value[spaceId] = res.data.folders
+    }
 
-                        this.folders[spaceId].forEach(folder => {
-                            this.lists.folder[folder.id] = folder.lists.map(list => {
-                                const {name, id, hidden} = folder
+    const hydrateLists = async (spaceId) => {
+        const res = await axiosTest.get(`private/space/${spaceId}/lists`)
+        lists.value.space[spaceId] = res.data.lists
+    }
 
-                                return {
-                                    ...list,
-                                    folder : {name, id, hidden}
-                                }
-                            })
-                        }) // IN ORDER TO REDUCE THE INITIAL NUMBER OF CALLS, I WROTE THIS
-                    })
-        },
+    const hydrateFolderLists = async (folderId) => {
+        const res = await axiosTest.get(`private/folder/${folderId}/lists`)
+        lists.value.folder[Number(folderId)] = res.data.lists
+    }
 
-        async hydrateLists(spaceId){
-            return axios
-                        .get(`space/${spaceId}/list`)
-                        .then(res => this.lists.space[spaceId] = res.data.lists)
-        },
+    const hydrateSpaceItems = (spaceId) =>
+        Promise.allSettled([hydrateFolders(spaceId), hydrateLists(spaceId)])
 
-        async hydrateFolderLists(folderId){
-            return axios
-                        .get(`folder/${folderId}/list`)
-                        .then(res => {
-                            this.lists.folder[folderId] = res.data.lists
-                        })
-        },
+    const hydrateSpaces = async (workspace_id) => {
+        loading.value = true
 
-        async hydrateSpaceItems(spaceId){
-            return Promise.allSettled([this.hydrateFolders(spaceId), this.hydrateLists(spaceId)])
-        },
+        try {
+            const res = await axiosTest.get(`private/workspace/${workspace_id}/space`)
+            spaces.value = res.data.spaces
 
-        setCurrentSpace(spaceId, deleteCurrentFolderAndList = false){
-            this.currentSpace = this.spaces.find(space => space.id === spaceId)
+            await Promise.allSettled(spaces.value.map((space) => hydrateSpaceItems(space.id)))
 
-            this.currentType = 'space';
-            this.currentTypeId = spaceId;
+            if (spaces.value.length) setCurrentSpace(spaces.value[0].id)
 
-            if(deleteCurrentFolderAndList){
-                this.currentFolder = null;
-                this.currentList = null;
-            }
-
-            if(!(spaceId in this.tags)){
-                this.hydrateSpaceTags(spaceId)
-            }
-        },
-
-        setCurrentFolder(folder, deleteCurrentList = false){
-            this.currentFolder = folder;
-            this.setCurrentSpace(folder.space.id)
-
-            this.currentType = 'folder';
-            this.currentTypeId = folder.id;
-
-            const viewsStore = useViewsStore();
-
-            if(viewsStore.currentViewTab === 'overview') viewsStore.currentViewTab = 'list'
-
-            if(deleteCurrentList) this.currentList = null;
-        },
-
-        setCurrentList(list){
-            this.currentList = list;
-            this.setCurrentSpace(list.space.id)
-
-            const viewsStore = useViewsStore();
-
-            if(viewsStore.currentViewTab === 'overview') viewsStore.currentViewTab = 'list'
-
-            const folderless = list.folder.hidden
-
-            if(folderless){
-                this.currentFolder = null;
-            }else{
-                this.currentFolder = this.folders[list.space.id].find(folder => folder.id === list.folder.id)
-            }
-
-            this.currentType = 'list';
-            this.currentTypeId = list.id;
-        },
-
-        addListToFolder(list){
-            const folderId = list.folder.id;
-
-            this.lists.folder[folderId].push(list)
-        },
-
-        addListToSpace(list){
-            const spaceId = list.space.id;
-
-            if(spaceId in this.lists.space) this.lists.space[spaceId].push(list)
-            else this.lists.space[spaceId] = [list]
-        },
-
-        removeListFromSpace(list){
-            const {id, space} = list
-
-            this.lists.space[space.id] = this.lists.space[space.id].filter(list => list.id !== id)
-
-            if(this.currentList === list) this.currentList = null;
-        },
-
-        removeListFromFolder(list){
-
-            const {id, folder} = list;
-
-            this.lists.folder[folder.id] = this.lists.folder[folder.id].filter(list => list.id !== id)
-
-            if(this.currentList === list) this.currentList = null;
-        },
-
-        addFolder(folder){
-            const spaceId = folder.space.id;
-
-            if(spaceId in this.folders) this.folders[spaceId].push(folder)
-            else this.folders[spaceId] = [folder]
-
-            this.lists.folder[folder.id] = []
-        },
-
-        removeFolder(folder){
-            this.folders[folder.space.id] = this.folders[folder.space.id].filter(folderItem => folderItem.id !== folder.id)
-
-            delete this.lists.folder[folder.id]
-
-            if(folder === this.currentFolder) this.currentFolder = null;
-            if(this.currentList?.folder.id === folder.id) this.currentList = null;
-        },
-
-        replaceFolder(folder){
-            const index = this.folders[this.currentSpace.id].findIndex((folderItem) => folderItem.id === folder.id);
-
-            this.folders[this.currentSpace.id][index] = folder;
-
-            if(folder.lists.length) {
-                if(this.currentList?.folder?.id === folder.id) this.currentList.folder = {...folder}
-                return this.hydrateFolderLists(folder.id)
-            }
-        },
-
-        addSpace(space){
-            this.spaces.push(space)
-
-            this.folders[space.id] = []
-            this.lists.space[space.id] = []
-        },
-
-        removeSpace(spaceId){
-            this.spaces = this.spaces.filter(space => space.id !== spaceId);
-            delete this.lists.space[spaceId];
-            this.folders[spaceId].forEach(folder => this.removeFolder(folder))
-
-            if(this.currentSpace?.id === spaceId) this.currentSpace = null
-        },
-
-        async replaceSpace(space){
-            const index = this.spaces.findIndex((spaceItem) => spaceItem.id === space.id);
-
-            this.spaces[index] = space
-
-            if(this.currentSpace.id === space.id) this.setCurrentSpace(space.id)
-
-            return this.hydrateSpaceItems(space.id)
-        },
-
-        hydrateSpaceTags(spaceId){
-            axios
-                .get(`space/${spaceId}/tag`)
-                .then(res => this.tags[spaceId] = res.data.tags)
-        },
-
-        deleteSpaceTag(spaceId, tagName){
-
-            axios
-                .delete(`space/${spaceId}/tag/${tagName}`)
-                .then(() => this.tags[spaceId] = this.tags[spaceId].filter(tag => tag.name !== tagName))
+            ready.value = true
+        } finally {
+            loading.value = false
         }
-    },
+    }
 
-    getters:{
-        getFolders: (state) => {
+    // ---------- current ----------
 
-            return state.folders[state.currentSpace.id]
-        },
+    const setCurrentSpace = (spaceId, deleteCurrentFolderAndList = false) => {
+        currentSpace.value = spaces.value.find((space) => space.id === spaceId) ?? null
 
-        getLists(state){
-            if(state.currentList) return [state.currentList] 
-            else if(state.currentFolder) return state.lists.folder[state.currentFolder.id]
-            else{
-                const folderLists = this.getFolders.flatMap(folder => state.lists.folder[folder.id])
-                const folderlessLists = state.lists.space[state.currentSpace.id]
-                
+        currentType.value = 'space'
+        currentTypeId.value = spaceId
 
-                return [...folderLists, ...folderlessLists]  
-            }
-        },
+        if (deleteCurrentFolderAndList) {
+            currentFolder.value = null
+            currentList.value = null
+        }
+    }
 
-        getFolderlessLists: (state) => state.lists.space[state.currentSpace.id]
+    const setCurrentFolder = async (folder, deleteCurrentList = false) => {
+        currentFolder.value = folder
+        setCurrentSpace(folder.space.id)
+
+        currentType.value = 'folder'
+        currentTypeId.value = folder.id
+
+        hydrateFolderLists(folder.id)
+
+        if (deleteCurrentList) currentList.value = null
+    }
+
+    const setCurrentList = (list) => {
+        currentList.value = list
+        setCurrentSpace(list.space.id)
+
+        // unutar funkcije, da ne nastane kružni import između store-ova
+        const viewsStore = useViewsStore()
+
+        if (viewsStore.currentViewTab === 'overview') viewsStore.currentViewTab = 'list'
+
+        if (!list.folder) {
+            currentFolder.value = null
+        } else {
+            currentFolder.value = folders.value[list.space.id]?.find((folder) => folder.id === list.folder.id) ?? null
+        }
+
+        currentType.value = 'list'
+        currentTypeId.value = list.id
+    }
+
+    // ---------- lists ----------
+
+    const addListToFolder = (list) => {
+        const folderId = list.folder.id
+
+        if (folderId in lists.value.folder) lists.value.folder[folderId].push(list)
+        else lists.value.folder[folderId] = [list]
+    }
+
+    const addListToSpace = (list) => {
+        const spaceId = list.space.id
+
+        if (spaceId in lists.value.space) lists.value.space[spaceId].push(list)
+        else lists.value.space[spaceId] = [list]
+    }
+
+    const removeListFromSpace = (list) => {
+        const { id, space } = list
+
+        lists.value.space[space.id] = lists.value.space[space.id].filter((item) => item.id !== id)
+
+        if (currentList.value?.id === id) currentList.value = null
+    }
+
+    const removeListFromFolder = (list) => {
+        const { id, folder } = list
+
+        lists.value.folder[folder.id] = lists.value.folder[folder.id].filter((item) => item.id !== id)
+
+        if (currentList.value?.id === id) currentList.value = null
+    }
+
+    // ---------- folders ----------
+
+    const addFolder = (folder) => {
+        const spaceId = folder.space.id
+
+        if (spaceId in folders) folders.value[spaceId].push(folder)
+        else folders.value[spaceId] = [folder]
+
+        lists.value.folder[folder.id] = []
+    }
+
+    const removeFolder = (folder) => {
+        folders.value[folder.space.id] = folders.value[folder.space.id].filter((item) => item.id !== folder.id)
+
+        delete lists.value.folder[folder.id]
+
+        if (currentFolder.value?.id === folder.id) currentFolder.value = null
+        if (currentList.value?.folder?.id === folder.id) currentList.value = null
+    }
+
+    const replaceFolder = (folder) => {
+        const spaceId = currentSpace.value.id
+        const index = folders.value[spaceId].findIndex((item) => item.id === folder.id)
+
+        folders.value[spaceId][index] = folder
+
+        if (folder?.lists?.length) {
+            if (currentList.value?.folder?.id === folder.id) currentList.value.folder = { ...folder }
+            return hydrateFolderLists(folder.id)
+        }
+    }
+
+    // ---------- spaces ----------
+
+    const addSpace = (space) => {
+        spaces.value.push(space)
+
+        folders.value[space.id] = []
+        lists.value.space[space.id] = []
+    }
+
+    const removeSpace = (spaceId) => {
+        spaces.value = spaces.value.filter((space) => space.id !== spaceId)
+
+        if (currentSpace.value?.id === spaceId) currentSpace.value = null
+    }
+
+    const replaceSpace = async (space) => {
+        const index = spaces.value.findIndex((item) => item.id === space.id)
+
+        spaces.value[index] = space
+
+        if (currentSpace.value?.id === space.id) setCurrentSpace(space.id)
+
+        return hydrateSpaceItems(space.id)
+    }
+
+    // ---------- tags (još uvek stari ClickUp API) ----------
+
+    const hydrateSpaceTags = async (spaceId) => {
+        const res = await axios.get(`space/${spaceId}/tag`)
+        tags[spaceId] = res.data.tags
+    }
+
+    const deleteSpaceTag = async (spaceId, tagName) => {
+        await axios.delete(`space/${spaceId}/tag/${tagName}`)
+        tags[spaceId] = tags[spaceId].filter((tag) => tag.name !== tagName)
+    }
+
+    // ---------- getters ----------
+
+    const getFolders = computed(() => folders.value[currentSpace.value?.id] ?? [])
+
+    const getFolderlessLists = computed(() => lists.value.space[currentSpace.value?.id] ?? [])
+
+    const getLists = computed(() => {
+        if (currentList.value) return [currentList.value]
+        if (currentFolder.value) return lists.value.folder[currentFolder.value.id] ?? []
+
+        const folderLists = getFolders.value.flatMap((folder) => lists.value.folder[folder.id] ?? [])
+
+        return [...folderLists, ...getFolderlessLists.value]
+    })
+
+    // ---------- watchers ----------
+
+    watch(() => workspaceStore.currentWorkspace, (workspace)=> {
+        currentSpace.value = null;
+        folders.value = {};
+        lists.value = {space:{}, folder:{}}
+
+        if(workspace) hydrateSpaces(workspace.id)
+        else ready.value = true;
+    },{immediate: true});
+
+    return {
+        spaces,
+        currentSpace,
+        currentFolder,
+        currentList,
+        currentType,
+        currentTypeId,
+        folders,
+        lists,
+        loading,
+        ready,
+        views,
+        tags,
+
+        hydrateSpaces,
+        hydrateFolders,
+        hydrateLists,
+        hydrateFolderLists,
+        hydrateSpaceItems,
+        setCurrentSpace,
+        setCurrentFolder,
+        setCurrentList,
+        addListToFolder,
+        addListToSpace,
+        removeListFromSpace,
+        removeListFromFolder,
+        addFolder,
+        removeFolder,
+        replaceFolder,
+        addSpace,
+        removeSpace,
+        replaceSpace,
+        hydrateSpaceTags,
+        deleteSpaceTag,
+
+        getFolders,
+        getLists,
+        getFolderlessLists
     }
 })

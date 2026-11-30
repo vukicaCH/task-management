@@ -18,17 +18,17 @@ export const useViewsStore = defineStore('ViewsStore',() => {
 
         if(views[parent][parentId]) return
 
-        await axios
-            .get(`${parent}/${parentId}/view`)
-            .then(async res => {
-                const view = res.data.views.find(view => view.type === 'board');
+        // await axios
+        //     .get(`${parent}/${parentId}/view`)
+        //     .then(async res => {
+        //         const view = res.data.views.find(view => view.type === 'board');
 
-                if(view){
-                    views[parent][parentId] = view;
-                }else{
-                    await createView(parent, parentId)
-                }
-            })
+        //         if(view){
+        //             views[parent][parentId] = view;
+        //         }else{
+        //             await createView(parent, parentId)
+        //         }
+        //     })
     }
 
     const createView = async (parent, parentId) => {
@@ -44,11 +44,11 @@ export const useViewsStore = defineStore('ViewsStore',() => {
             .then((res) => views[parent][parentId] = res.data.view)
     }
 
-    watch(
-        () => spaceStore.currentTypeId,
-        () => setView(spaceStore.currentType, spaceStore.currentTypeId),
-        {immediate: true}
-    )
+    // watch(
+    //     () => spaceStore.currentTypeId,
+    //     () => setView(spaceStore.currentType, spaceStore.currentTypeId),
+    //     {immediate: true}
+    // )
 
     return {
         views,

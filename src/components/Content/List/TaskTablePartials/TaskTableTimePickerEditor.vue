@@ -1,6 +1,7 @@
 <script setup>
 import DatePicker from 'primevue/datepicker';
-import { watchEffect } from 'vue'
+import { watchEffect, useTemplateRef, nextTick } from 'vue'
+import { onClickOutside } from '@vueuse/core'
 import dayjs from 'dayjs';
 import { useTasksStore } from '@/stores/tasksStore';
 import { LockClosedIcon } from '@heroicons/vue/24/outline';
@@ -21,60 +22,95 @@ const tasksStore = useTasksStore()
 
 const taskRef = toRef(() => task);
 
-const isReadOnly = tasksStore.readOnlyFields.includes(field)
+const target = useTemplateRef('target')
+const pickerRef = ref(null)
+const ignoreElSelector = '.ignore'
 
 const date = ref();
-
+const editMode = ref(false)
 const canEditTask = ref(false);
 
-const getFormattedDate = (date) => dayjs(Number(date)).format('DD/MM/YYYY')
+const isReadOnly = tasksStore.readOnlyFields.includes(field)
 
-const editDate = () => {
-    if(canEditTask.value){
-        const dateUnix = dayjs(Number(date.value)).valueOf()
-        tasksStore.editTask(task, {[field] : dateUnix})
-    }
+watchEffect(()=> {
+    date.value = taskRef.value[field] ? new Date(taskRef.value[field]) : null;
+})
 
-    tasksStore.listEditMode = false;
-    canEditTask.value = false;
+const openEditor = async () => {
+    editMode.value = true;
+    tasksStore.listEditMode = true;
+
+    await nextTick()
+    pickerRef.value?.$el.querySelector('input')?.focus()
 }
 
-watchEffect(()=> date.value = taskRef.value[field] ? getFormattedDate(taskRef.value[field]) : null)
+const closeEditor = () => {
+    if(canEditTask.value){
+        tasksStore.editTask(task, {
+            [field]: date.value ? dayjs(date.value).format('YYYY-MM-DD') : null
+        })
+    }
+
+    editMode.value = false;
+    canEditTask.value = false;
+    tasksStore.listEditMode = false;
+}
+
+onClickOutside(
+    target,
+    () => {
+        if(editMode.value) closeEditor()
+    },
+    {ignore: [ignoreElSelector]}
+)
 
 watch(date, ()=> {
-    const selectedDate = getFormattedDate(date.value)
-    const taskDate = getFormattedDate(taskRef.value[field])
+    const newTimestamp = date.value ? date.value.getTime() : null;
+    const oldTimestamp = taskRef.value[field] ? new Date(taskRef.value[field]).getTime() : null;
 
-    canEditTask.value = selectedDate != taskDate
+    canEditTask.value = newTimestamp !== oldTimestamp
 })
 </script>
 
 <template>
-    <DatePicker
-        v-if="!isReadOnly"
-        v-model="date"
-        dateFormat="dd/mm/yy"
-        show-button-bar
-        show-icon
-        :clear-button-props="{hidden: !date}"
-        @clear-click="date = ''"
-        :placeholder="isReadOnly ? 'Read Only' : 'Select Date...'"
-        input-class="max-w-[150px]"
-        :disabled="isReadOnly"
-        @focus="tasksStore.listEditMode = true"
-        @blur="editDate"
-        :pt="{
-            panel: 'ignore',
-            root(obj){
-                obj.state.d_value = date ? date : null
-            }
-        }"
-    />
-    <div v-else v-tooltip="`Read Only`" class="cursor-not-allowed flex items-center gap-1 text-gray-400">
-        <div>
-            <div v-if="date">{{ date }}</div>
-            <div v-else>No Date</div>
+    <div v-if="editMode" ref="target">
+        <DatePicker
+            ref="pickerRef"
+            v-model="date"
+            dateFormat="yy-mm-dd"
+            show-button-bar
+            :clear-button-props="{hidden: !date}"
+            @clear-click="date = null"
+            :placeholder="isReadOnly ? 'Read Only' : 'Select Date...'"
+            :disabled="isReadOnly"
+            input-class="max-w-[100px]"
+            panelClass="text-sm!important"
+            size="small"
+            :pt="{
+                panel: 'ignore text-xs',
+                dayView: { class: 'text-xs' },
+                day: { class: 'text-xs' },
+                weekDay: { class: 'text-xs' },
+                weekHeader: { class: 'text-xs' },
+                pcTodayButton: { root: { class: '!text-xs !py-1 !px-2' } },
+                pcClearButton: { root: { class: '!text-xs !py-1 !px-2' } },
+                pcInputText: { root: { class: '!py-1 !px-2 !border-3 !text-xs' } },
+                root(obj){
+                    obj.state.d_value = date ? date : null
+                }
+            }"
+        />
+    </div>
+    <div v-else>
+        <div v-if="isReadOnly" v-tooltip.right="{ value: 'Read Only', class: 'text-xs!' }" class="cursor-not-allowed text-xs flex items-center gap-1 text-gray-400">
+            <div>
+                <div v-if="date" class="!font-medium">{{ dayjs(date).format('YYYY-MM-DD') }}</div>
+                <div v-else class="!font-medium">No Date</div>
+            </div>
+            <LockClosedIcon class="w-4 h-4 !stroke-2" />
         </div>
-        <LockClosedIcon class="w-5 h-5" />
+        <div v-else @click="openEditor" class="cursor-pointer !font-medium text-xs flex items-center gap-1 text-gray-400 hover:text-gray-500">
+            {{ date ? dayjs(date).format('YYYY-MM-DD') : 'Add date' }}
+        </div>
     </div>
 </template>

@@ -13,7 +13,7 @@ const props = defineProps({
     },
 })
 
-const getFormattedDate = (date) => dayjs(Number(date)).format('DD/MM/YYYY')
+const getFormattedDate = (date) => dayjs(date).format('DD/MM/YYYY')
 </script>
 
 <template>

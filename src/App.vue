@@ -1,14 +1,33 @@
 <script setup>
-import Sidebar from './components/Sidebar.vue';
-import Content from './components/Content/Content.vue';
-import Forms from './forms/Forms.vue';
+import { useUsersStore } from './stores/usersStore';
+import ReAuthModal from './views/ReAuthModal.vue';
+import Menu from './views/Menu.vue';
+import Forms from '@/forms/Forms.vue';
+import { useToast } from 'primevue/usetoast';
+import Toast from 'primevue/toast';
+
+const usersStore = useUsersStore();
 </script>
 
 <template>
-  <Forms />
 
-  <div class="grid grid-cols-5 gap-8 px-5 h-[800px]">
-    <Sidebar />
-    <Content class="col-span-4" />
+  <ReAuthModal />
+  <Toast
+    position="bottom-left"
+    :pt="{
+        message: { class: '!rounded-lg !border !shadow-lg' },
+        messageContent: { class: '!p-3 !gap-2' },
+        summary: { class: '!text-sm !font-semibold' },
+        detail: { class: '!text-xs' },
+        closeButton: { class: '!w-6 !h-6' }
+    }"
+  />
+
+  <div v-if="usersStore.loggedIn">
+    <Menu />
+    <Forms /> 
   </div>
+
+  
+  <RouterView />
 </template>

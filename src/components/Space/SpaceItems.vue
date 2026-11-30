@@ -16,7 +16,7 @@ const spaceStore = useSpaceStore();
 const folders = computed(()=> spaceStore.folders[space.id])
 const lists = computed(() => spaceStore.lists.space[space.id])
 
-const empty = computed(()=> !folders.value.length && !lists.value.length)
+const empty = computed(()=> !folders.value.length) //&& !lists.value.length)
 </script>
 
 <template>

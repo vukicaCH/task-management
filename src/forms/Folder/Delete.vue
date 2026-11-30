@@ -1,5 +1,5 @@
 <script setup>
-import axios from '@/axios'
+import axios, { axiosTest } from '@/axios'
 import { useFormsStore } from '@/stores/formsStore'
 import { useSpaceStore } from '@/stores/spaceStore'
 
@@ -9,8 +9,8 @@ const formsStore = useFormsStore()
 const deleteFolder = (e) => {
     e.preventDefault()
 
-    axios
-        .delete(`folder/${formsStore.folder.id}`)
+    axiosTest
+        .delete(`private/folder/${formsStore.folder.id}`)
         .then(()=>{
             spaceStore.removeFolder(formsStore.folder)
             formsStore.toggleForm()

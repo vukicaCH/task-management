@@ -1,5 +1,5 @@
 <script setup>
-import axios from '@/axios'
+import { axiosTest } from '@/axios'
 import { useFormsStore } from '@/stores/formsStore'
 import { useSpaceStore } from '@/stores/spaceStore'
 
@@ -10,11 +10,11 @@ const spaceStore = useSpaceStore()
 const deleteSpace = (e) => {
     e.preventDefault()
 
-    axios
-        .delete(`/space/${formsStore.space.id}`)
-        .then(()=>{
-            spaceStore.removeSpace(formsStore.space.id)
-            formsStore.toggleForm()
+    axiosTest
+        .delete(`private/space/${formsStore.space.id}`)
+        .then((res)=>{
+            spaceStore.removeSpace(formsStore.space.id);
+            formsStore.toggleForm();
         })
 }
 </script>

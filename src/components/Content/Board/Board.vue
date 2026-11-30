@@ -1,4 +1,5 @@
 <script setup>
+import draggable from 'vuedraggable'
 import { useSpaceStore } from '@/stores/spaceStore';
 import { useTasksStore } from '@/stores/tasksStore';
 import { useViewsStore } from '@/stores/viewsStore';
@@ -9,6 +10,13 @@ const spaceStore = useSpaceStore();
 const tasksStore = useTasksStore();
 const viewsStore = useViewsStore();
 
+// status id-evi na backendu: 1 open, 2 in progress, 3 closed, 4 done
+const TODO_STATUS = 1
+const COMPLETE_STATUS = 4
+const COMPLETE_STATUSES = [3, 4]
+
+const isComplete = (task) => COMPLETE_STATUSES.includes(Number(task.status?.id))
+
 const toDoTasks = ref([]);
 const completeTasks = ref([]);
 
@@ -18,84 +26,36 @@ const view = computed(() => {
 
 const loaded = computed(() => spaceStore.currentTypeId in tasksStore.tasks[spaceStore.currentType])
 
+// gradi obe kolone iz store-a; koristi se i za vraćanje kartice posle greške
+const splitTasks = () => {
+    const all = tasksStore.tasks[spaceStore.currentType]?.[spaceStore.currentTypeId] ?? []
+
+    toDoTasks.value = all.filter((task) => !isComplete(task))
+    completeTasks.value = all.filter(isComplete)
+}
+
 watchEffect(() => {
     const id = spaceStore.currentTypeId
     const type = spaceStore.currentType
 
-    let tasksProp = tasksStore.tasks[type];
-
-    if(id in tasksProp){
-
-        const toDo = [];
-        const complete = []
-
-        tasksProp[id].map(task => {
-            if(task.status.status === 'to do') toDo.push(task)
-            else complete.push(task)
-        })
-
-        toDoTasks.value = toDo;
-        completeTasks.value = complete;
-    }else if(view.value){
-        tasksStore.hydrateTasks(view.value)
+    if (id in tasksStore.tasks[type]) {
+        splitTasks()
     }
 })
 
-const tasksToUpdate = ref([])
-let updateTimeout = null;
+// draggable je karticu već premestio u novu kolonu, pa se server poziva
+// samo za kolonu u koju je spuštena (evt.added), a ne za promenu redosleda (evt.moved)
+const onChange = async (evt, targetStatus) => {
+    if (!evt.added) return
 
-tasksStore.$onAction(
-  ({
-    name,
-    args,
-  }) => {
-
-    if(name === 'editTask'){
-
-        let editedTask = args[0];
-
-        if(editedTask.parent){
-            editedTask = tasksStore.tasks[spaceStore.currentType][spaceStore.currentTypeId].find(task => task.id === editedTask.parent)
-        }
-
-        tasksToUpdate.value.push(editedTask);
-
-        if(updateTimeout) clearTimeout(updateTimeout)
-
-        updateTimeout = setTimeout(() => {
-            const listsToUpdate = {
-                space: [],
-                folder: [],
-                list: []
-            };
-
-            tasksToUpdate.value.forEach(task => {
-
-                const {list, folder, space} = task;
-
-                if(list.id in tasksStore.tasks.list && !listsToUpdate.list.includes(list.id)) listsToUpdate.list.push(list.id);
-                if(folder.id in tasksStore.tasks.folder && !listsToUpdate.folder.includes(folder.id)) listsToUpdate.folder.push(folder.id);
-                if(space.id in tasksStore.tasks.space && !listsToUpdate.space.includes(space.id)) listsToUpdate.space.push(space.id);
-            })
-
-            let callbacks = []
-
-            Object.entries(listsToUpdate).forEach(([boardType, boardTypeIds]) => {
-                boardTypeIds.map(boardTypeId => {
-                    const view = viewsStore.views[boardType][boardTypeId]
-
-                    callbacks.push(() => tasksStore.hydrateTasks(view))
-                })
-            })
-
-            Promise.all(callbacks.map(callback => callback()))
-        }, 1000)
+    try {
+        await tasksStore.editTask(evt.added.element, { status: targetStatus })
+    } catch (e) {
+        splitTasks() // store nije menjan, pa se kartica vraća u staru kolonu
     }
-  }
-)
+}
 
 const optimisticallyCompleteTask = (id) => {
-
     const taskToBeMoved = toDoTasks.value.find(task => task.id === id);
 
     toDoTasks.value = toDoTasks.value.filter(task => task.id !== taskToBeMoved.id);
@@ -104,21 +64,54 @@ const optimisticallyCompleteTask = (id) => {
 </script>
 
 <template>
+    <div v-if="loaded">
 
-    <div v-if="loaded" class="flex gap-4">
-        <div>
-            <span class="!font-medium">To Do Tasks: {{ toDoTasks.length }}</span>
+        <div class="flex gap-4">
+            <div>
+                <span class="!font-medium">To Do Tasks: {{ toDoTasks.length }}</span>
 
-            <div class="rounded-md !space-y-0.75 p-1 w-[275px] h-[600px] overflow-y-auto">
-                <BoardTask v-for="task in toDoTasks" :task="task" :key="task.id" @task-completed="(id) => optimisticallyCompleteTask(id)" />
+                <draggable
+                    v-model="toDoTasks"
+                    group="tasks"
+                    item-key="id"
+                    ghost-class="opacity-40"
+                    :delay="150"
+                    :delay-on-touch-only="true"
+                    class="rounded-md !space-y-0.75 p-1 w-[275px] h-[600px] overflow-y-auto"
+                    @change="onChange($event, TODO_STATUS)"
+                >
+                    <template #item="{ element }">
+                        <div class="cursor-grab">
+                            <BoardTask
+                                :task="element"
+                                @task-completed="(id) => optimisticallyCompleteTask(id)"
+                            />
+                        </div>
+                    </template>
+                </draggable>
             </div>
-        </div>
 
-        <div>
-            <span class="!font-medium">Complete Tasks: <span class="text-green-500 !font-bold">{{ completeTasks.length }}</span></span>
+            <div>
+                <span class="!font-medium">Complete Tasks: <span class="text-green-500 !font-bold">{{ completeTasks.length }}</span></span>
 
-            <div class="rounded-md !space-y-0.75 p-1 w-[275px] h-[600px] overflow-y-auto">
-                <BoardTask v-for="task in completeTasks" :task="task" :key="task.id" />
+                <draggable
+                    v-model="completeTasks"
+                    group="tasks"
+                    item-key="id"
+                    ghost-class="opacity-40"
+                    :delay="150"
+                    :delay-on-touch-only="true"
+                    class="rounded-md !space-y-0.75 p-1 w-[275px] h-[600px] overflow-y-auto"
+                    @change="onChange($event, COMPLETE_STATUS)"
+                >
+                    <template #item="{ element }">
+                        <div class="cursor-grab">
+                            <BoardTask
+                                :task="element"
+                            />
+                        </div>
+                    </template>
+                </draggable>
             </div>
         </div>
     </div>

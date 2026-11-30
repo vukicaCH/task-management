@@ -4,20 +4,43 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import Tooltip from 'primevue/tooltip';
+import { router } from './router.js';
+import { axiosTest } from './axios.js';
+import { initializeAppStores } from './appInit.js';
+import ToastService from 'primevue/toastservice';
 
-const app = createApp(App);
+const initializeApp = () => {
+    axiosTest.get('auth/generate-csrf').then((res) => {
 
-app
-.use(PrimeVue, {
-    theme: {
-        preset: Lara,
-        options:{
-            darkModeSelector: '.my-app-dark',
-        }
-    }
- })
- .use(createPinia());
+        const app = createApp(App);
 
- app.directive('tooltip', Tooltip);
+        app
+        .use(PrimeVue, {
+            theme: {
+                preset: Lara,
+                options:{
+                    darkModeSelector: '.my-app-dark',
+                },
+                components: {
+                    datepicker: {
+                        date: {
+                            width: '0.75rem',
+                            height: '0.75rem'
+                        }
+                    }
+                }
+            }
+        })
+        .use(createPinia())
+        .use(router)
+        .use(ToastService);
 
- app.mount('#app')
+        initializeAppStores();
+
+        app.directive('tooltip', Tooltip);
+
+        app.mount('#app');
+    })
+}
+
+initializeApp();

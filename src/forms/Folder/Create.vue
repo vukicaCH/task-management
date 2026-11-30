@@ -1,6 +1,6 @@
 <script setup>
 import { InputText } from 'primevue';
-import axios from '@/axios'
+import axios, { axiosTest } from '@/axios'
 import { useFormsStore } from '@/stores/formsStore';
 import { useSpaceStore } from '@/stores/spaceStore';
 
@@ -12,10 +12,10 @@ const folderName = ref('')
 const createFolder = (e) => {
     e.preventDefault()
 
-    axios
-        .post(`space/${formsStore.space.id}/folder`, {name: folderName.value})
+    axiosTest
+        .post(`private/space/${formsStore.space.id}/folder`, {name: folderName.value})
         .then((res)=>{
-            spaceStore.addFolder(res.data)
+            spaceStore.addFolder(res.data.folder)
             formsStore.toggleForm()
         })
 }

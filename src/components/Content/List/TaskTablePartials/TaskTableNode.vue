@@ -5,6 +5,8 @@ import TaskTableTagsEditor from './TaskTableTagsEditor.vue';
 import TaskTablePriority from './TaskTablePriority.vue';
 import TaskTableStatusSelect from './TaskTableStatusSelect.vue';
 import TaskTableTimePickerEditor from './TaskTableTimePickerEditor.vue';
+import TaskTableAssignees from './TaskTableAssignees.vue';
+import TaskTableDependencies from './TaskTableDependencies.vue';
 
 const props = defineProps({
     column:{
@@ -23,7 +25,10 @@ const nodes = {
     'archived': TaskTableArchiveEditor,
     'tags': TaskTableTagsEditor,
     'priority': TaskTablePriority,
-    'status': TaskTableStatusSelect
+    'status': TaskTableStatusSelect,
+    'assignees': TaskTableAssignees,
+    'linked' : TaskTableLinkedTasks,
+    'dependencies': TaskTableDependencies
 }
 
 const dynamicProps = computed(() => {
@@ -34,5 +39,7 @@ const dynamicProps = computed(() => {
 </script>
 
 <template>
-    <component :is="nodes[column] ?? TaskTableTimePickerEditor" v-bind="dynamicProps" />
+    <div>
+        <component :is="nodes[column] ?? TaskTableTimePickerEditor" v-bind="dynamicProps" />
+    </div>
 </template>

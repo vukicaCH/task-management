@@ -3,6 +3,7 @@ import ContentSkeleton from '../skeletons/ContentSkeleton.vue';
 import Breadcrumbs from './Breadcrumbs.vue';
 import Tabs from './Tabs.vue';
 import { useSpaceStore } from '@/stores/spaceStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore.js';
 
 const spaceStore = useSpaceStore();
 </script>
