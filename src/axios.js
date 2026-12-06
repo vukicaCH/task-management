@@ -1,53 +1,65 @@
 import axios from "axios";
 import { requestReauth } from "./composables/useReauth";
-import { showError, messageFromError } from "./error";
+import { showError } from "./error";
 
-axios.defaults.xsrfCookieName = 'CSRF-TOKEN';
-axios.defaults.xsrfHeaderName = 'X-CSRF-TOKEN';
+const axiosIns = axios.create({
+    headers: {
+        'Accepts': 'application/json',
+        'Authorization': '*********'
+    },
+    baseURL: 'https://api.clickup.com/api/v2'
+})
 
-const axiosIns = axios.create(
-    {
-        headers:{
-            'Accepts': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-            'Authorization': 'pk_150021752_CNRM0LR99ME9TKWDM0X8HTWEIDJW64I9'
-        },
-        baseURL: 'https://api.clickup.com/api/v2'
-    }
-)
+// CSRF token iz odgovora servera (generate-csrf, logout), čuva se samo u memoriji
+let csrfToken = null
+
+export const setCsrfToken = (token) => {
+    csrfToken = token
+}
 
 export const axiosTest = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
-    withCredentials: true, // posalji request sa kolacicima ili authorization headerom
-    withXSRFToken: true, // posalji request sa csrf tokenom
-    xsrfCookieName: 'CSRF-TOKEN',
-    xsrfHeaderName: 'X-CSRF-TOKEN'
+    withCredentials: true // šalji kolačiće (sesija, remember_me)
 })
 
+// svaki zahtev nosi token u zaglavlju
+axiosTest.interceptors.request.use((config) => {
+    if (csrfToken) config.headers['X-CSRF-TOKEN'] = csrfToken
+    return config
+})
+
+// odgovor koji donosi nov token ga osvežava
+axiosTest.interceptors.response.use((response) => {
+    if (response.data?.csrf_token) csrfToken = response.data.csrf_token
+    return response
+})
+
+// ponovna potvrda lozinke (423 REAUTH_REQUIRED)
 axiosTest.interceptors.response.use(
     (response) => response,
     async (error) => {
-        const {response, config} = error;
+        const { response, config } = error
 
         const needsReauth =
-            response?.status === 423 && // ako je stats vracen od strane requesta 423
-            response.data?.code === 'REAUTH_REQUIRED' // ako je kod vracen od requesta 'REAUTH_REQUIRED'
-            !config._retried // zastavica koju postavljamo rucno, da bi se sprecila beskonacna petlja
+            response?.status === 423 &&
+            response.data?.code === 'REAUTH_REQUIRED' &&
+            !config._retried // sprečava beskonačnu petlju
 
         if (!needsReauth) {
             return Promise.reject(error)
         }
-    
+
         try {
-            await requestReauth();        // čeka da korisnik potvrdi lozinku u modalu
+            await requestReauth()      // čeka da korisnik potvrdi lozinku u modalu
             config._retried = true
-            return axiosTest(config)       // ponovi originalni zahtev
+            return axiosTest(config)   // ponovi originalni zahtev
         } catch {
-            return Promise.reject(error)   // korisnik je kliknuo "Otkaži"
+            return Promise.reject(error) // korisnik je kliknuo "Otkaži"
         }
     }
 )
 
+// globalni Toast za greške
 axiosTest.interceptors.response.use(
     (response) => response,
     (error) => {

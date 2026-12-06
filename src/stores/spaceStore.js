@@ -211,13 +211,17 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
 
     const getFolders = computed(() => folders.value[currentSpace.value?.id] ?? [])
 
-    const getFolderlessLists = computed(() => lists.value.space[currentSpace.value?.id] ?? [])
+    const getFolderlessLists = computed(() => {
+        return lists.value.space[currentSpace.value?.id] ?? []
+    })
 
     const getLists = computed(() => {
         if (currentList.value) return [currentList.value]
         if (currentFolder.value) return lists.value.folder[currentFolder.value.id] ?? []
 
-        const folderLists = getFolders.value.flatMap((folder) => lists.value.folder[folder.id] ?? [])
+        const folderLists = getFolders.value.flatMap((folder) => {
+            return lists.value.folder[folder.id] ?? []
+        })
 
         return [...folderLists, ...getFolderlessLists.value]
     })

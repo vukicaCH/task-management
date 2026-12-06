@@ -2,15 +2,18 @@ import PrimeVue from 'primevue/config'
 import Lara from '@primeuix/themes/lara';
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import App from './App.vue'
+import App from './app/App.vue'
 import Tooltip from 'primevue/tooltip';
-import { router } from './router.js';
+import { router } from './app/router.js';
 import { axiosTest } from './axios.js';
 import { initializeAppStores } from './appInit.js';
 import ToastService from 'primevue/toastservice';
+import './assets/main.css'
 
 const initializeApp = () => {
     axiosTest.get('auth/generate-csrf').then((res) => {
+
+        console.log(res);
 
         const app = createApp(App);
 

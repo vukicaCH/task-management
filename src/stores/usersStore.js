@@ -1,5 +1,6 @@
 import { axiosTest } from "@/axios"
 import { useWorkspaceStore } from "./workspaceStore";
+import { router } from "@/app/router";
 
 export const useUsersStore = defineStore('UsersStore',{
     state: ()=> ({
@@ -10,9 +11,6 @@ export const useUsersStore = defineStore('UsersStore',{
 
     actions:{
         async fetchCurrentUser(){
-
-            console.log(this.loggedIn);
-
             await axiosTest.get('auth/check_me').then(res => {
                 if(res.data.success){
                     this.user = res.data.user;
@@ -22,14 +20,15 @@ export const useUsersStore = defineStore('UsersStore',{
             })
         },
 
-        async logUserOut(){
-            await axiosTest
+        logUserOut(){
+            axiosTest
                 .post('auth/logout')
                 .then(res => {
                     if(res.status > 200){
                         this.user = {};
                         this.loggedIn = false;
                     }
+                    router.push('/login')
                 });
         },
     }

@@ -29,20 +29,6 @@ export const useTasksStore = defineStore('TasksStore', () => {
     const formsStore = useFormsStore();
 
     const hydrateTasks = async (listID) => {
-
-
-        //tasks.list[list.id] = [];
-        // if (!view) return
-
-        // loading.value = true
-
-        // const { parent, id } = view
-
-        // const parentType = parent.type === 4 ? 'space' : parent.type === 5 ? 'folder' : 'list'
-        // const parentTypeId = parent.id
-
-        // if (parentType === 'list') listId.value = parent.id
-
         try {
             const res = await axiosTest.get(`private/list/${listID}/task`)
             tasks.list[listID] = res.data.tasks
@@ -52,7 +38,10 @@ export const useTasksStore = defineStore('TasksStore', () => {
     }
 
     const reloadTasksFromCache = (listId) => {
-        tasks.list[listId] = [...tasks.list[listId]];
+        const current = tasks.list[listId]
+        if (!current) return
+
+        tasks.list[listId] = structuredClone(toRaw(current))
     }
 
     const createTask = async (listId, taskData, taskParentId = null) => {
@@ -77,7 +66,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
     }
 
     const setTasksUpdater = (updatedTask) => {
-        const editedTask = updatedTask;
+        let editedTask = updatedTask;
 
         if(editedTask.parent){
             editedTask = tasks[spaceStore.currentType][spaceStore.currentTypeId].find(task => task.id === editedTask.parent)
@@ -98,7 +87,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
 
                 const {list, folder, space} = task;
 
-                if(list.id in tasks.list && !listsToUpdate.list.includes(list.id)) listsToUpdate.list.push(list.id);
+                //if(list.id in tasks.list && !listsToUpdate.list.includes(list.id)) listsToUpdate.list.push(list.id);
                 if(folder.id in tasks.folder && !listsToUpdate.folder.includes(folder.id)) listsToUpdate.folder.push(folder.id);
                 if(space.id in tasks.space && !listsToUpdate.space.includes(space.id)) listsToUpdate.space.push(space.id);
             })
@@ -121,7 +110,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
 
         return axiosTest
             .put(`private/task/${task.id}`, payload)
-            .then(res => setTasksUpdater(res.data.task))
+            .then(res => setTasksUpdater(res.data.task)) //will be used for later, when we enable editing task from folders, spaces, and workspaces and not just lists
             .catch(e => {
                 reloadTasksFromCache(task.list.id)
             })
