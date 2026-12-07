@@ -129,7 +129,7 @@ const tryDemo = async () => {
             {{ demoLoading ? 'Preparing demo...' : 'Try the demo' }}
         </button>
         <p class="text-xs text-gray-400 text-center mt-2">
-            No sign-up needed. Demo data is deleted after you leave the app, log out or after 24 hours automatically.
+            No sign-up needed. Demo data is deleted after 24 hours.
         </p>
       </template>
     </Card>

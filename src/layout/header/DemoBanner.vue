@@ -11,7 +11,7 @@ const usersStore = useUsersStore()
     >
         <span>
             You're exploring a demo account.
-            Everything you create is deleted after you leave the app, log out or after 24 hours automatically.</span>
+            Everything you create is deleted after 24 hours.</span>
         <button
             type="button"
             class="underline !font-medium cursor-pointer hover:text-amber-200"
