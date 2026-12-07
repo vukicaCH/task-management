@@ -33,7 +33,7 @@ router.beforeEach(async (to, from, next) => {
     } else if(to.meta.requiresFreshAuth && !usersStore.user.fresh){
        try{
             await requestReauth();
-            next(to.path);
+            next();
        }catch(e){
             next('/');
        }
