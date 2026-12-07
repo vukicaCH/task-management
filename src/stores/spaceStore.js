@@ -31,13 +31,29 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
         folders.value[spaceId] = res.data.folders
     }
 
+    const claimLists = (incoming, type, key) => { //temporary, until we start to use WebSocket
+        const ids = new Set(incoming.map((l) => l.id))
+
+        for (const t of ['space', 'folder']) {
+            for (const k of Object.keys(lists.value[t])) {
+                if (t === type && String(k) === String(key)) continue
+                lists.value[t][k] = lists.value[t][k].filter((l) => !ids.has(l.id))
+            }
+        }
+
+        const fresh = incoming.find((l) => l.id === currentList.value?.id)
+        if (fresh) currentList.value = fresh
+    }
+
     const hydrateLists = async (spaceId) => {
         const res = await axiosTest.get(`private/space/${spaceId}/lists`)
+        claimLists(res.data.lists, 'space', spaceId)
         lists.value.space[spaceId] = res.data.lists
     }
 
     const hydrateFolderLists = async (folderId) => {
         const res = await axiosTest.get(`private/folder/${folderId}/lists`)
+        claimLists(res.data.lists, 'folder', folderId)
         lists.value.folder[Number(folderId)] = res.data.lists
     }
 
@@ -82,7 +98,7 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
         currentType.value = 'folder'
         currentTypeId.value = folder.id
 
-        hydrateFolderLists(folder.id)
+        if(!(folder.id in lists.value.folder)) hydrateFolderLists(folder.id)
 
         if (deleteCurrentList) currentList.value = null
     }
