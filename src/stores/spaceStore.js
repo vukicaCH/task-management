@@ -24,6 +24,25 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
 
     const workspaceStore = useWorkspaceStore();
 
+    const reset = () => {
+        spaces.value = []
+        currentSpace.value = null
+        currentFolder.value = null
+        currentList.value = null
+        currentType.value = null
+        currentTypeId.value = null
+        loading.value = false
+        ready.value = false
+
+        // folders i lists su ref, pa se zamenjuju celi
+        folders.value = {}
+        lists.value = { space: {}, folder: {} }
+
+        // views i tags su reactive, pa im se prazne svojstva
+        views.space = {}
+        Object.keys(tags).forEach((key) => delete tags[key])
+    }
+
     // ---------- hydrate ----------
 
     const hydrateFolders = async (spaceId) => {
@@ -267,6 +286,7 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
         views,
         tags,
 
+        reset,
         hydrateSpaces,
         hydrateFolders,
         hydrateLists,

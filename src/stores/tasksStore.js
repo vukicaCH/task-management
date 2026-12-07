@@ -28,6 +28,26 @@ export const useTasksStore = defineStore('TasksStore', () => {
     const workspaceStore = useWorkspaceStore();
     const formsStore = useFormsStore();
 
+    const reset = () => {
+        loading.value = false
+        listId.value = null
+        listEditMode.value = false
+        allTasks.value = []
+
+        // reactive objekat se ne može zameniti (const), pa mu se prazne svojstva
+        tasks.space = {}
+        tasks.folder = {}
+        tasks.list = {}
+        tasks.team = []
+
+        // otkaži zakazano osvežavanje, da ne stigne posle odjave
+        if (updateTimeout.value) clearTimeout(updateTimeout.value)
+        updateTimeout.value = null
+        tasksToUpdate.value = []
+
+        Object.keys(relationships).forEach((key) => delete relationships[key])
+    }
+
     const hydrateTasks = async (listID) => {
         try {
             const res = await axiosTest.get(`private/list/${listID}/task`)
@@ -88,7 +108,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
                 const {list, folder, space} = task;
 
                 //if(list.id in tasks.list && !listsToUpdate.list.includes(list.id)) listsToUpdate.list.push(list.id);
-                if(folder.id in tasks.folder && !listsToUpdate.folder.includes(folder.id)) listsToUpdate.folder.push(folder.id);
+                if(folder !== null && folder.id in tasks.folder && !listsToUpdate.folder.includes(folder.id)) listsToUpdate.folder.push(folder.id);
                 if(space.id in tasks.space && !listsToUpdate.space.includes(space.id)) listsToUpdate.space.push(space.id);
             })
 
@@ -190,7 +210,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
         id: t.id,
         name: t.name,
         archived: !!t.archived,
-        status: t.status ?? null,
+        status: t.status ? { ...t.status } : null,   // kopija, ne proxy
         list: t.list ? { id: t.list.id, name: t.list.name } : null
     })
 
@@ -358,6 +378,7 @@ export const useTasksStore = defineStore('TasksStore', () => {
         readOnlyFields,
         tasks,
         relationships,
+        reset,
         hydrateTasks,
         createTask,
         getAllTasks,
