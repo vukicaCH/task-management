@@ -143,7 +143,7 @@ export const useSpaceStore = defineStore('SpaceStore', () => {
     const addFolder = (folder) => {
         const spaceId = folder.space.id
 
-        if (spaceId in folders) folders.value[spaceId].push(folder)
+        if (spaceId in folders.value) folders.value[spaceId].push(folder)
         else folders.value[spaceId] = [folder]
 
         lists.value.folder[folder.id] = []
