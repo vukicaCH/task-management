@@ -24,7 +24,7 @@ export const useUsersStore = defineStore('UsersStore',{
             axiosTest
                 .post('auth/logout')
                 .then(res => {
-                    if(res.status > 200){
+                    if(res.data.success){
                         this.user = {};
                         this.loggedIn = false;
                     }
