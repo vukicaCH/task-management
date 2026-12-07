@@ -1,6 +1,8 @@
 import { axiosTest } from "@/axios"
 import { useWorkspaceStore } from "./workspaceStore";
 import { router } from "@/app/router";
+import { useSpaceStore } from "./spaceStore";
+import { useTasksStore } from "./tasksStore";
 
 export const useUsersStore = defineStore('UsersStore',{
     state: ()=> ({
@@ -29,7 +31,19 @@ export const useUsersStore = defineStore('UsersStore',{
                         this.loggedIn = false;
                     }
                     router.push('/login')
+                    useWorkspaceStore().reset?.()
+                    useSpaceStore().reset?.()
+                    useTasksStore().reset?.()
                 });
+        },
+
+        async startDemo() {
+            const res = await axiosTest.post('auth/demo')
+
+            this.user = res.data.user
+            this.loggedIn = true
+
+            router.push('/')
         },
     }
 })

@@ -18,6 +18,12 @@ export const useWorkspaceStore = defineStore('WorkspaceStore', () => {
 
     const usersStore = useUsersStore();
 
+    const reset = () => {
+        workspaces.value = [];
+        loading.value = false;
+        currentWorkspace.value = null;
+    }
+
     const hydrateWorkspaces = () => {
         axiosTest.get('private/workspace/').then(res => {
             if(res.data.success){
@@ -135,6 +141,7 @@ export const useWorkspaceStore = defineStore('WorkspaceStore', () => {
         workspaces,
         loading,
         currentWorkspace,
+        reset,
         hydrateWorkspaces,
         createWorkspace,
         updateWorkspace,
