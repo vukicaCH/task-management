@@ -18,10 +18,19 @@ const logout = () => {
 }
 
 // Stavke sa `route` se renderuju kao router-link, a `command` je običan klik
-const items = ref([
-    { label: 'Change Password', icon: 'pi pi-key', command: () => router.push('change-password') },
-    { label: 'Log out', icon: 'pi pi-sign-out', command: logout },
-])
+const items = computed(() => {
+
+    if(usersStore.user.is_demo){
+        return [
+            { label: 'Log out', icon: 'pi pi-sign-out', command: logout },
+        ]
+    }
+
+    return [
+        { label: 'Change Password', icon: 'pi pi-key', command: () => router.push('change-password') },
+        { label: 'Log out', icon: 'pi pi-sign-out', command: logout },
+    ]
+})
 </script>
 
 <template>

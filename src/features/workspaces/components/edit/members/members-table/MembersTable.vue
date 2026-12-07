@@ -82,6 +82,7 @@ const inviteOpen = ref(false)
                 </div>
                 <div v-else>
                     <Button
+                        v-if="canEdit"
                         severity="secondary"
                         outlined
                         size="small"
