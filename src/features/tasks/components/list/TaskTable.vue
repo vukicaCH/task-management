@@ -73,6 +73,8 @@ const openForm = (formName, task) => {
 }
 
 provide('openForm', openForm);
+
+const xlColumns = ['dependencies', 'linked'];
 </script>
 
 <template>
@@ -121,7 +123,7 @@ provide('openForm', openForm);
                     class: 'justify-center',
                 },
             }"
-            style="width:150px;"
+            :style="{ width: xlColumns.includes(col) ? '250px' : '150px' }"
         >
             <template #body="{node}">
                 <div v-if="node.data" class="flex justify-center w-full h-full">
