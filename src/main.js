@@ -11,18 +11,15 @@ import { initializeAppStores } from './appInit.js';
 import ToastService from 'primevue/toastservice';
 import UnsupportedBrowser from './pages/UnsupportedBrowser.vue';
 
-const initializeApp = () => {
-    axiosTest.get('auth/generate-csrf').then((res) => {
+const initializeApp = async () => {
+    await axiosTest.get('auth/generate-csrf').then(async (res) => {
 
-        axiosTest.get('auth/check-cookie').then(res => {
+        const cookiesSupported = await axiosTest.get('auth/check-cookie').then(res => res.data.cookies);
 
-            console.log(res)
-
-            if(!res.data.cookies){
-                createApp(UnsupportedBrowser).mount('#app');
-                return;
-            }
-        })
+        if(!cookiesSupported){
+            createApp(UnsupportedBrowser).mount('#app');
+            return;
+        }
 
         const app = createApp(App);
 
