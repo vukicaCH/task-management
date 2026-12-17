@@ -1,5 +1,11 @@
 <script setup>
 import { ref } from 'vue'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import InputText from 'primevue/inputtext'
+import InputGroup from 'primevue/inputgroup'
+import { ExclamationTriangleIcon, ClipboardDocumentIcon, CheckIcon } from '@heroicons/vue/24/outline'
 
 const appUrl = window.location.href.split('#')[0]
 const copied = ref(false)
@@ -10,49 +16,56 @@ const isChrome = /Chrome\//.test(ua) && !/Edg\/|OPR\/|Brave/.test(ua) && !!windo
 // dodatni savet zavisno od pregledača
 const hint = isChrome
     ? 'It looks like you are using Chrome in Incognito mode or with third-party cookies blocked. Open the app in a regular Chrome window.'
-    : 'Your browser blocks cookies between different sites (for example Safari, Firefox or Brave), so you cannot sign in from it.'
+    : 'Your browser blocks cookies between different sites (for example Safari or Brave), so you cannot sign in from it.'
 
 const copyLink = async () => {
     try {
         await navigator.clipboard.writeText(appUrl)
         copied.value = true
         setTimeout(() => (copied.value = false), 2000)
-    } catch {
+    } catch(e) {
+        console.log(e)
         copied.value = false
     }
 }
 </script>
 
 <template>
-    <div class="min-h-screen w-full flex items-center justify-center bg-neutral-900 p-6 text-neutral-100">
-        <div class="max-w-md w-full rounded-xl border border-neutral-700 bg-neutral-800 p-8 text-center shadow-lg">
-            <h1 class="text-2xl font-semibold mb-3">Please open this app in Google Chrome</h1>
+    <div class="min-h-screen flex items-center justify-center p-4" translate="no">
+        <Card class="w-full max-w-md">
+            <template #title>
+                <div class="flex items-center gap-2">
+                    <ExclamationTriangleIcon class="size-6 text-yellow-400 shrink-0" />
+                    Please open this app in Google Chrome
+                </div>
+            </template>
 
-            <p class="text-neutral-300 mb-2">
+            <template #subtitle>
                 This app needs cookies to keep you signed in, and the current browser does not send them to our server.
-            </p>
+            </template>
 
-            <p class="text-neutral-400 text-sm mb-6">{{ hint }}</p>
+            <template #content>
+                <div class="flex flex-col gap-4">
+                    <Message severity="warn" size="small">{{ hint }}</Message>
 
-            <div class="flex items-center gap-2 rounded-lg bg-neutral-900 border border-neutral-700 p-2 mb-4">
-                <span class="flex-1 truncate text-left text-sm text-neutral-300">{{ appUrl }}</span>
-                <button
-                    type="button"
-                    class="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium hover:bg-blue-500 cursor-pointer"
-                    @click="copyLink"
-                >
-                    {{ copied ? 'Copied!' : 'Copy link' }}
-                </button>
-            </div>
-
-            <a
-                href="https://www.google.com/chrome/"
-                target="_blank"
-                rel="noopener"
-                class="text-sm text-blue-400 hover:underline"
-            >
-                Don't have Chrome? Download it here
-            </a>
-        </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="app-url">App link</label>
+                        <InputGroup>
+                            <InputText id="app-url" :model-value="appUrl" readonly fluid />
+                            <Button
+                                :label="copied ? 'Copied!' : 'Copy'"
+                                :severity="copied ? 'success' : undefined"
+                                @click="copyLink"
+                            >
+                                <template #icon>
+                                    <CheckIcon v-if="copied" class="size-4" />
+                                    <ClipboardDocumentIcon v-else class="size-4" />
+                                </template>
+                            </Button>
+                        </InputGroup>
+                    </div>
+                </div>
+            </template>
+        </Card>
     </div>
 </template>
