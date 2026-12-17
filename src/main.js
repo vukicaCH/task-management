@@ -1,3 +1,4 @@
+import './assets/main.css'
 import PrimeVue from 'primevue/config'
 import Lara from '@primeuix/themes/lara';
 import { createApp } from 'vue'
@@ -8,12 +9,20 @@ import { router } from './app/router.js';
 import { axiosTest } from './axios.js';
 import { initializeAppStores } from './appInit.js';
 import ToastService from 'primevue/toastservice';
-import './assets/main.css'
+import UnsupportedBrowser from './pages/UnsupportedBrowser.vue';
 
 const initializeApp = () => {
     axiosTest.get('auth/generate-csrf').then((res) => {
 
-        console.log(res);
+        axiosTest.get('auth/check-cookie').then(res => {
+
+            console.log(res)
+
+            if(!res.data.cookies){
+                createApp(UnsupportedBrowser).mount('#app');
+                return;
+            }
+        })
 
         const app = createApp(App);
 
