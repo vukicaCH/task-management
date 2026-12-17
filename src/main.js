@@ -34,44 +34,14 @@ const initializeApp = async () => {
         const cookiesSupported = await axiosTest.get('auth/check-cookie').then(res => res.data.cookies);
 
         if(!cookiesSupported){
-            createApp(UnsupportedBrowser).use(PrimeVue, {
-            theme: {
-                preset: Lara,
-                options:{
-                    darkModeSelector: '.my-app-dark',
-                },
-                components: {
-                    datepicker: {
-                        date: {
-                            width: '0.75rem',
-                            height: '0.75rem'
-                        }
-                    }
-                }
-            }
-        }).mount('#app');
+            createApp(UnsupportedBrowser).use(PrimeVue, primeVueConfig).mount('#app');
             return;
         }
 
         const app = createApp(App);
 
         app
-        .use(PrimeVue, {
-            theme: {
-                preset: Lara,
-                options:{
-                    darkModeSelector: '.my-app-dark',
-                },
-                components: {
-                    datepicker: {
-                        date: {
-                            width: '0.75rem',
-                            height: '0.75rem'
-                        }
-                    }
-                }
-            }
-        })
+        .use(PrimeVue, primeVueConfig)
         .use(createPinia())
         .use(router)
         .use(ToastService);
