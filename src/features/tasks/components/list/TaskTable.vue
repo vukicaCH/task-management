@@ -25,7 +25,6 @@ const toggleNewTaskForm = () => {
 }
 
 const tasks = computed(() => {
-    console.log('srbi devedesetih');
     if(props.listId in tasksStore.tasks.list){
         const treeTasks = buildTaskTree(tasksStore.tasks.list[props.listId])
 

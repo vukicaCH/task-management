@@ -8,6 +8,17 @@ import List from '@/features/lists/components/List.vue'
 import Folder from '@/features/folders/components/Folder.vue'
 import Space from '@/features/spaces/components/Space.vue'
 
+const {customNodes, expandByDefault} = defineProps({
+    customNodes: {
+        type: Array,
+        required: false
+    },
+    expandByDefault: {
+        type: Boolean,
+        default: false
+    }
+})
+
 const spaceStore = useSpaceStore()
 
 // ključevi moraju biti jedinstveni kroz sve vrste čvorova
@@ -71,6 +82,12 @@ const nodes = computed(() =>
 
 const expandedKeys = ref({})
 
+watch(() => customNodes, () => {
+    if(customNodes){
+        expandedKeys.value = Object.fromEntries((customNodes ?? []).map((node) => [node.key, true]))
+    }
+})
+
 // liste foldera se učitavaju tek kad se folder prvi put otvori
 const onNodeExpand = async (node) => {
     if (node.type !== 'folder') return
@@ -96,6 +113,7 @@ const selectionKeys = computed(() =>
 )
 
 const onNodeSelect = (node) => {
+    if(customNodes) return;
     if (node.type === 'space') spaceStore.setCurrentSpace(node.data.id, true)
     else if (node.type === 'folder') spaceStore.setCurrentFolder(node.data, true)
     else spaceStore.setCurrentList(node.data)
@@ -112,11 +130,42 @@ watch(
     },
     { immediate: true }
 )
+
+const treeNodes = computed(() => customNodes ?? nodes.value)
+
+// svaki čvor se automatski otvara samo jednom, pa ostaje zatvoren ako ga korisnik zatvori
+const autoExpanded = new Set()
+
+watch(
+    treeNodes,
+    (list) => {
+        if (!expandByDefault) return
+
+        const next = { ...expandedKeys.value }
+
+        const open = (node) => {
+            if (node.leaf) return
+
+            if (!autoExpanded.has(node.key)) {
+                autoExpanded.add(node.key)
+                next[node.key] = true
+                // programsko otvaranje ne okida @node-expand, pa liste foldera učitavamo ovde
+                if (!node.children?.length) onNodeExpand(node)
+            }
+
+            node.children?.forEach(open)
+        }
+
+        list.forEach(open)
+        expandedKeys.value = next
+    },
+    { immediate: true }
+)
 </script>
 
 <template>
     <Tree
-        :value="nodes"
+        :value="treeNodes"
         v-model:expanded-keys="expandedKeys"
         :selection-keys="selectionKeys"
         selection-mode="single"
