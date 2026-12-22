@@ -117,6 +117,7 @@ const leave = async () => {
             </div>
 
             <button
+                v-if="!isForTutorial"
                 type="button"
                 class="flex items-center justify-center gap-2 rounded-md border border-gray-600 py-1.5 text-sm !font-medium hover:bg-gray-700 cursor-pointer"
                 @click="action('CreateWorkspace')"

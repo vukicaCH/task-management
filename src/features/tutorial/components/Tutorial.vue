@@ -9,6 +9,7 @@ import SpaceStep from '@/features/tutorial/components/Space.vue'
 import FoldersAndListsStep from '@/features/tutorial/components/FoldersAndLists.vue'
 import TasksStep from '@/features/tutorial/components/Tasks.vue'
 import { axiosTest } from '@/axios'
+import { FolderIcon, ListBulletIcon } from '@heroicons/vue/24/solid'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
 
@@ -17,22 +18,27 @@ const usersStore = useUsersStore();
 // Umesto ikonice slajd može da ima sliku: image: '/tutorial/board.png'
 const slides = [
     {
-        title: 'Welcome to your Workspace',
+        title: 'This is your workspace',
         text: 'A Workspace holds everything your team works on. Switch between Workspaces or create a new one from the menu at the top.',
         component: WorkspaceStep,
     },
     {
-        title: 'Organize work into Spaces',
+        title: 'These are your spaces',
         text: 'Use a Space for each team, department or project. Click Add Space in the sidebar to create one.',
         component: SpaceStep,
     },
     {
-        title: 'Add Folders and Lists',
+        title: () => h('div', { class: 'flex items-center gap-2' }, [
+            'These are your folders',
+            h(FolderIcon, { class: 'w-6 h-6 stroke-2 shrink-0 text-white' }),
+            'and lists',
+            h(ListBulletIcon, { class: 'w-6 h-6 stroke-2 shrink-0 text-white' })
+        ]),
         text: 'Lists hold your tasks, and Folders group related Lists. A List can also live directly in a Space.',
         component: FoldersAndListsStep,
     },
     {
-        title: 'Create tasks',
+        title: 'These are your tasks',
         text: 'Give each task a status, priority, dates and assignees, and split bigger ones into subtasks. Make tasks depend on each other. Make them related.',
         component: TasksStep,
     },
@@ -81,7 +87,7 @@ watch(() => usersStore.user, () => {
     <Dialog
         v-model:visible="visible"
         modal
-        :header="`Page ${page + 1} of ${slides.length}`"
+        :header="`Introduction: Page ${page + 1} of ${slides.length}`"
         :draggable="false"
         :style="{ width: page === 3 ? '100rem' : '40rem', maxWidth: '95vw' }"
     >
@@ -97,7 +103,10 @@ watch(() => usersStore.user, () => {
         >
             <template #item="{ data }">
                 <div class="flex flex-col items-center gap-3 px-2 text-center">
-                    <h2 class="!mt-3 text-xl !font-semibold text-white">{{ data.title }}</h2>
+                    <h2 class="!mt-3 text-2xl !font-semibold text-white">
+                        <component :is="data.title" v-if="typeof data.title === 'function'" />
+                        <template v-else>{{ data.title }}</template>
+                    </h2>
                     <p class="max-w-md text-gray-300 text-xs">{{ data.text }}</p>
 
                     <div
