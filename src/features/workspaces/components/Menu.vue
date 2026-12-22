@@ -4,6 +4,10 @@ import { ChevronDownIcon, Cog6ToothIcon, PlusIcon, ArrowLeftStartOnRectangleIcon
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { useFormsStore } from '@/stores/formsStore';
 
+const { isForTutorial } = defineProps({
+    isForTutorial : {type: Boolean, default: false}
+})
+
 const emit = defineEmits(['settings', 'people', 'create'])
 
 const workspaceStore = useWorkspaceStore()
@@ -92,7 +96,7 @@ const leave = async () => {
                 Settings
             </button>
 
-            <div v-if="others.length" class="flex flex-col gap-1">
+            <div v-if="others.length && !isForTutorial" class="flex flex-col gap-1">
                 <span class="text-xs text-gray-400 !font-medium px-1">Switch Workspaces</span>
 
                 <button

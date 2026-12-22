@@ -6,10 +6,15 @@ import { useSpaceStore } from '@/stores/spaceStore';
 import { useTasksStore } from '@/stores/tasksStore';
 import { useViewsStore } from '@/stores/viewsStore';
 
-const {list} = defineProps({
+const {list, autoExpand} = defineProps({
     list:{
         type: Object,
         required: true
+    },
+    autoExpand :{
+        type: Boolean,
+        required: false,
+        default: false
     }
 })
 
@@ -26,7 +31,9 @@ const onCollapse = async (collapsed, listId) => {
 }
 
 watchEffect(() => {
-    if(isList.value && !(list.id in tasksStore.tasks.list)) tasksStore.hydrateTasks(list.id)
+    if ((isList.value || autoExpand) && !(list.id in tasksStore.tasks.list)) {
+        tasksStore.hydrateTasks(list.id)
+    }
 })
 </script>
 
@@ -35,7 +42,7 @@ watchEffect(() => {
         :key="list.id"
         :header="list.name"
         toggleable
-        :collapsed="!isList"
+        :collapsed="!isList && !autoExpand"
         @update:collapsed="(collapsed) => onCollapse(collapsed, list.id)"
         class="min-w-0 max-w-full"
     >
