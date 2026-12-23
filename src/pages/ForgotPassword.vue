@@ -50,7 +50,7 @@ const passwordReset = () => {
       <template #content>
         <form class="flex flex-col gap-4" @submit.prevent="passwordReset">
           <div class="flex flex-col gap-2">
-            <label for="username">Korisničko ime</label>
+            <label for="username">Username</label>
             <InputText
               id="username"
               v-model="username"
