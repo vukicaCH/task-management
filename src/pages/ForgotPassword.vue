@@ -30,8 +30,8 @@ const passwordReset = () => {
     .catch((e) => {
       error.value =
         e.response?.status === 400
-          ? 'Unesi korisničko ime.'
-          : 'Došlo je do greške. Pokušaj ponovo.'
+          ? 'Enter your username.'
+          : 'Server Error. Please try again.'
     })
     .finally(() => {
       loading.value = false
@@ -42,9 +42,9 @@ const passwordReset = () => {
 <template>
   <div class="min-h-screen flex items-center justify-center p-4">
     <Card class="w-full max-w-sm">
-      <template #title>Zaboravljena lozinka</template>
+      <template #title>Forgot Password</template>
       <template #subtitle>
-        Unesi korisničko ime i poslaćemo ti uputstvo za novu lozinku.
+        Enter your username and we'll send you the instructions.
       </template>
 
       <template #content>
@@ -66,14 +66,14 @@ const passwordReset = () => {
 
           <Button
             type="submit"
-            label="Pošalji uputstvo"
+            label="Send Instructions"
             :loading="loading"
             :disabled="!username || sent"
             fluid
           />
 
           <RouterLink to="/login" class="text-sm text-center underline">
-            Nazad na prijavu
+            Back to Log In Page
           </RouterLink>
         </form>
       </template>
